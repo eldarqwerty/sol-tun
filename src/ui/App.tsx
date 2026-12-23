@@ -40,6 +40,7 @@ export function App() {
       if (p > 0.05) engine.paused.add('facts'); else { engine.paused.delete('facts'); engine.wake(); }
     };
     const near = () => setFacts(true);
+    onScroll();
     const idle = window.setTimeout(near, 4000);
     addEventListener('scroll', onScroll, { passive: true });
     const onHash = async () => {
@@ -69,6 +70,11 @@ export function App() {
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-lock', mode !== 'sky');
+    if (mode === 'chase' || mode === 'poster') scrollTo(0, 0);
+  }, [mode]);
 
   const toFacts = () => {
     setFacts(true);
@@ -102,13 +108,13 @@ export function App() {
           {mode === 'poster' && <Poster />}
           {mode === 'about' && <About />}
         </Suspense>
-        <Suspense fallback={null}>{facts && <Facts onReady={() => { if (jump.current) { jump.current = false; scrollToFacts(); } }} />}</Suspense>
+        <Suspense fallback={null}>{facts && (mode === 'sky' || mode === 'about') && <Facts onReady={() => { if (jump.current) { jump.current = false; scrollToFacts(); } }} />}</Suspense>
       </main>
     </>
   );
 }
 
-export const scrollToFacts = () => document.getElementById('facts')?.scrollIntoView({ behavior: engine.reduced ? 'auto' : 'smooth', block: 'start' });
+export const scrollToFacts = () => window.scrollTo({ top: innerHeight, behavior: engine.reduced ? 'auto' : 'smooth' });
 
 /** Описание неба для диктора. Меняется, когда вращение остановилось. */
 function Summary() {

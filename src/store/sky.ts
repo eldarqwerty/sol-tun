@@ -153,6 +153,11 @@ function faceSun(utc: number, lat: number, lon: number) {
   // Солнце держим справа от текста.
   engine.lookAt((w, h) => engine.gaze(s.az - (w < h * 0.85 ? 0 : 42), Math.max(36, s.alt - 30), w, h));
 }
+/** Вернуть обычный взгляд после фактов или погони. */
+export function restoreView() {
+  const s = useSky.getState(), { lat, lon } = s.shown.place;
+  if (facingSun && !s.sunRemoved) faceSun(s.shown.utc, lat, lon); else { facingSun = false; engine.setView(s.view); }
+}
 /** Куда смотреть на новом месте: днём на Солнце, ночью на полюс. */
 function aim(s: Shown, view: ViewName) {
   const { lat, lon } = s.place;

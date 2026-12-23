@@ -50,6 +50,8 @@ export function Labels() {
         const q = line.map((v) => project(f.proj, apply(f.M, v)));
         for (let j = 0; j + 1 < q.length; j++) for (let e = 0; e <= 4; e++) dots.push([q[j].x + (q[j + 1].x - q[j].x) * e / 4, q[j].y + (q[j + 1].y - q[j].y) * e / 4, gang]);
       }
+      // Рисунки погони шире линий: держимся от них дальше.
+      const around = m === 'chase' ? Math.max(16, f.proj.S * 0.05) : 6;
       SKY_NAMES.forEach((n, i) => {
         const [w, h] = sizes[i];
         const v = n.body ? f.bodies.planets.find((p) => p.id === n.body)!.v : n.v!;
@@ -63,6 +65,7 @@ export function Labels() {
             ? [
               [ux * (n.out * k + 18) - w / 2 + (ux * w) / 2, uy * (n.out * k + 18) - h / 2 + (uy * h) / 2],
               [-w / 2, n.out * k + 22], [-w - n.out * k - 26, -h / 2], [n.out * k + 26, -h / 2], [-w * 0.8, n.out * k + 24], [-w / 2, -h - n.out * k - 22], [-w * 0.8, -h - n.out * k - 22],
+              [-w * 0.2, n.out * k + 22], [-w * 0.2, -h - n.out * k - 22], [n.out * k + 26, n.out * k * 0.6], [-w - n.out * k - 26, n.out * k * 0.6],
             ]
             : [[14, -h / 2 - 2], [-w - 14, -h / 2 - 2], [-w / 2, 14], [-w / 2, -h - 14]];
         const free = (o: [number, number]) => {
@@ -71,12 +74,13 @@ export function Labels() {
             // Имя должно быть ближе к своей фигуре, чем к чужой.
             const gap = [Infinity, Infinity];
             for (const [x, y, gang] of dots) { const g = Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3])), i = +(gang === (n.id === 'robbers')); gap[i] = Math.min(gap[i], g); }
-            if (gap[0] < gap[1] * 1.3) return false;
+            if (gap[0] < gap[1] * 1.05) return false;
           }
           return b[0] > 8 && b[2] < f.width - 8 && b[1] > 8 && b[3] < f.height - 40 && !boxes.some((q) => hit(q, b)) && !busy.some((q) => hit(q, b))
-            && !dots.some((d) => d[0] > b[0] - 7 && d[0] < b[2] + 7 && d[1] > b[1] - 5 && d[1] < b[3] + 5);
+            && !dots.some((d) => d[0] > b[0] - around && d[0] < b[2] + around && d[1] > b[1] - around && d[1] < b[3] + around);
         };
-        if (!spots[pick[i]] || !free(spots[pick[i]])) { const q = spots.findIndex(free); pick[i] = q < 0 ? 0 : q; }
+        let fits = true;
+        if (!spots[pick[i]] || !free(spots[pick[i]])) { const q = spots.findIndex(free); fits = q >= 0; pick[i] = Math.max(0, q); }
         const to = spots[pick[i]], o = place[i];
         // Место сменилось: имя переезжает, а не прыгает.
         const g = shown[i] ? ease : 1;
@@ -88,7 +92,7 @@ export function Labels() {
         const inside = x > 8 && x + w < f.width - 8 && y > 8 && y + h < f.height - 40;
         const box: Box = [x, y, x + w, y + h];
         let ok = reveal >= step && p.visible && altitude(at) > (n.big ? 5 : 7) && n.mag < lim - 0.4 && inside && count < MAX && f.proj.S * f.zoom > 60
-          && !engine.spinning && Math.abs(f.blur) < 26 && !(n.big && n.id !== 'pole' && f.lat < 0) && !(m === 'chase' && !n.big);
+          && !engine.spinning && Math.abs(f.blur) < 26 && !(n.big && n.id !== 'pole' && f.lat < 0) && !(m === 'chase' && (!n.big || (!fits && n.id !== 'pole')));
         if (ok) ok = !boxes.some((b) => hit(b, box)) && !busy.some((b) => hit(b, box));
         if (ok) { boxes.push(box); count++; }
         if (ok !== shown[i]) { shown[i] = ok; els[i].toggleAttribute('data-on', ok); }

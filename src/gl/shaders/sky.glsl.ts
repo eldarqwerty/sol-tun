@@ -73,7 +73,7 @@ void main() {
   vec3 steppe = vec3(0.0235, 0.0392, 0.1098);
   vec3 air = fromLab(mix(uHorizon, uZenith, 0.35));
 
-  float hill = mix(1.0, 0.42, smoothstep(0.75, 1.0, uF.z)); // лёжа горизонт почти ровный круг
+  float hill = mix(1.0, 0.3, smoothstep(0.75, 1.0, uF.z)); // лёжа горизонт почти ровный круг
   float d = groundHeight(az) * hill - alt;
   float df = farHeight(az) * hill - alt;
   float far = smoothstep(-px, px, df);

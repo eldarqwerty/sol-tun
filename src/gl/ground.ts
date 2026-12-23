@@ -36,9 +36,8 @@ export function yurtOutline(): [number, number][] {
   const p: [number, number][] = [[-1, -0.6], [-1, 0.68]];
   for (let i = 0; i <= 12; i++) {
     const t = Math.PI - (i / 12) * Math.PI, x = 1.04 * Math.cos(t), y = 0.68 + 0.62 * Math.sin(t);
-    p.push([x, y]);
-    if (i === 5) p.push([-0.17, 1.42]);
-    if (i === 6) p.push([0.17, 1.42]);
+    if (i === 6) p.push([-0.17, 1.28], [-0.17, 1.42], [0.17, 1.42], [0.17, 1.28]);
+    else p.push([x, y]);
   }
   p.push([1, 0.68], [1, -0.6]);
   return p;

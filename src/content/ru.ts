@@ -6,7 +6,7 @@ const v = (t: Tense, past: string, now: string, future: string) => (t === 'past'
 
 const planets: Record<PlanetId, string> = { venus: 'Венера', jupiter: 'Юпитер', mars: 'Марс', saturn: 'Сатурн', mercury: 'Меркурий' };
 const phases: Record<MoonPhaseName, [string, string]> = {
-  new: ['новая, её не видно', 'новой, её не видно'],
+  new: ['новая', 'новой'],
   waxingCrescent: ['молодая, тонким серпом', 'молодой, тонким серпом'],
   firstQuarter: ['в первой четверти, ровно половина', 'в первой четверти, ровно половина'],
   waxingGibbous: ['растущая, больше половины', 'растущей, больше половины'],

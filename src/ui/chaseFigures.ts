@@ -23,7 +23,7 @@ export function layout(proj: Projection, M: Mat3, pole: Vec3, size = 0.092, leas
   const hp = HORSE_V.map(at), mx = (hp[0].x + hp[1].x) / 2, my = (hp[0].y + hp[1].y) / 2;
   const sep = Math.hypot(hp[0].x - hp[1].x, hp[0].y - hp[1].y) || 1;
   // Две звезды стоят тесно: разводим лошадей от середины, чтобы они шли парой, а не кучей.
-  const spread = Math.max(1, (wide(hp[0].k) * 100 * 1.02) / sep);
+  const spread = Math.max(1, (wide(hp[0].k) * 100 * 1.25) / sep);
   const horses = hp.map((p) => place({ x: mx + (p.x - mx) * spread, y: my + (p.y - my) * spread }, c, wide(p.k) * 1.15, p.alt));
   const gang = GANG_V.map(at).map((p) => place(p, c, wide(p.k), p.alt));
   const star = at(POLE_STAR), mid = ROPE_V.map(at);

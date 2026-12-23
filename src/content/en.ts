@@ -5,7 +5,7 @@ import type { Tense } from './ru';
 const v = (t: Tense, past: string, now: string, future: string) => (t === 'past' ? past : t === 'now' ? now : future);
 const planets: Record<PlanetId, string> = { venus: 'Venus', jupiter: 'Jupiter', mars: 'Mars', saturn: 'Saturn', mercury: 'Mercury' };
 const phases: Record<MoonPhaseName, string> = {
-  new: 'new and invisible', waxingCrescent: 'a young, thin crescent', firstQuarter: 'at first quarter, exactly half', waxingGibbous: 'waxing, more than half',
+  new: 'new', waxingCrescent: 'a young, thin crescent', firstQuarter: 'at first quarter, exactly half', waxingGibbous: 'waxing, more than half',
   nearFull: 'almost full', full: 'full', waningGibbous: 'waning, more than half', lastQuarter: 'at last quarter, exactly half', waningCrescent: 'an old, thin crescent',
 };
 

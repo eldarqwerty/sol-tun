@@ -385,13 +385,19 @@ export class SkyEngine {
 
   invalidate() { this.dirty = true; this.wake(); }
   wake() {
-    if (this.raf || document.hidden || !this.renderer) return;
+    if (this.raf || this.ticking || document.hidden || !this.renderer) return;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.tick);
   }
 
+  /** Пока идёт кадр, новый не заказываем: иначе цепочки кадров множатся. */
+  private ticking = false;
   private tick = (now: number) => {
     this.raf = 0;
+    this.ticking = true;
+    try { this.frameStep(now); } finally { this.ticking = false; }
+  };
+  private frameStep(now: number) {
     const raw = now - this.last, dt = clamp(raw, 0, 120) / 1000;
     this.last = now;
     let busy = false;
@@ -428,8 +434,9 @@ export class SkyEngine {
     if (this.wasMoving && !moving) this.settled.forEach((f) => f());
     this.wasMoving = moving;
     if (busy || this.dragging || idle || this.dirty) this.raf = requestAnimationFrame(this.tick);
-    else if (waiting) setTimeout(() => this.wake(), Math.max(20, this.holdUntil - now));
-  };
+    else if (waiting) { clearTimeout(this.waiter); this.waiter = window.setTimeout(() => this.wake(), Math.max(20, this.holdUntil - now)); }
+  }
+  private waiter = 0;
 
   /** Слабое устройство: сначала снижаем плотность точек, потом число звёзд. */
   private watch(ms: number, moving: boolean) {
