@@ -153,7 +153,8 @@ describe('небесные тела', () => {
     expect(magnitudeLimit(-30, 60, 0.97)).toBe(5);
     near(magnitudeLimit(-12, -10, 0), 4.5, 1e-9);
     near(magnitudeLimit(-6, -10, 0), 1.5, 1e-9);
-    expect(magnitudeLimit(3, -10, 0)).toBe(-2);
+    expect(magnitudeLimit(0, -10, 0)).toBe(-2);
+    expect(magnitudeLimit(20, -10, 0)).toBe(-9);
   });
   it('Тромсё: полярный день и полярная ночь', () => {
     expect(sunTimes(Date.UTC(2020, 5, 21, 22), 69.65, 18.96).polar).toBe('day');

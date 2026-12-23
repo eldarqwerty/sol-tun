@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Сол түн. Небо в ту ночь</title>
+    <meta name="description" content="Введи дату, время и город. Сайт покажет настоящее звёздное небо над этим местом в ту минуту. Его можно повернуть рукой и скачать плакатом." />
+    <meta name="theme-color" content="#0A1030" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Сол түн. Небо в ту ночь" />
+    <meta property="og:description" content="Настоящее звёздное небо над твоим городом в ту самую минуту." />
+    <meta property="og:image" content="%BASE_URL%og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="%BASE_URL%data/stars.bin" as="fetch" crossorigin />
+    <style>html,body{background:#060A1C;margin:0}</style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Чтобы посчитать небо, сайту нужен JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

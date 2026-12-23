@@ -61,7 +61,7 @@ export function moonPhase(utc: number): { lit: number; name: MoonPhaseName } {
 /** До какой величины видны звёзды при данной высоте Солнца. −2 значит «никаких». */
 export function magnitudeLimit(sunAlt: number, moonAlt: number, moonLit: number): number {
   const table: [number, number][] = [[-18, 6], [-12, 4.5], [-6, 1.5], [0, -2]];
-  let lim = -2;
+  let lim = -2 - 7 * clamp(sunAlt / 4, 0, 1); // днём не видно даже Венеру
   if (sunAlt <= -18) lim = 6;
   else for (let i = 0; i < 3; i++) {
     const [a, m] = table[i], [b, n] = table[i + 1];
