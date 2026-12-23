@@ -24,7 +24,7 @@ export function Figures() {
         const pts = LINES[k].map((v) => { const h = apply(f.M, v); return { ...project(f.proj, h), z: h[2] }; });
         for (let i = 0; i + 1 < pts.length; i++) {
           const a = pts[i], b = pts[i + 1];
-          if (!a.visible || !b.visible || (a.z < 0 && b.z < 0)) continue;
+          if (!a.visible || !b.visible || a.z < 0.03 || b.z < 0.03) continue; // за сопками не рисуем
           const l = Math.hypot(b.x - a.x, b.y - a.y), g = Math.min(7, l * 0.2) / (l || 1);
           const x = (t: number) => (a.x + (b.x - a.x) * t).toFixed(1), y = (t: number) => (a.y + (b.y - a.y) * t).toFixed(1);
           d += `M${x(g)} ${y(g)}L${x(1 - g)} ${y(1 - g)}`;

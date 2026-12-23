@@ -35,7 +35,7 @@ const STOPS: [number, RGB, RGB][] = ([
   [-12, '#101B46', '#3E4E8C'],
   [-6, '#1C3268', '#C77B6A'],
   [0, '#3C5C9A', '#F2A36B'],
-  [10, '#1F5FB0', '#A9CFEA'],
+  [10, '#19529C', '#A9CFEA'],
 ] as [number, string, string][]).map(([a, z, h]) => [a, toOklab(hexToRgb(z)), toOklab(hexToRgb(h))]);
 
 /** Зенит и горизонт в OKLab. */
@@ -53,7 +53,7 @@ export function skyLab(sunAlt: number): { zenith: RGB; horizon: RGB } {
 }
 
 /** Доля цвета зенита на высоте alt: у горизонта небо светлеет быстро, выше почти ровное. */
-export const zenithShare = (alt: number) => 1 - Math.exp(-Math.max(0, alt) / 17);
+export const zenithShare = (alt: number) => 1 - Math.exp(-Math.max(0, alt) / 12.5);
 
 /** Цвет звезды по показателю B−V. */
 const COOL = hexToRgb('#CFDCFF'), WHITE = hexToRgb('#FBF6EC'), WARM = hexToRgb('#FFC08A');

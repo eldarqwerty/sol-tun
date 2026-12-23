@@ -1,3 +1,4 @@
+import { contrast, fromOklab, hexToRgb, mixLab, skyLab, zenithShare } from './skyColor';
 import { describe, expect, it } from 'vitest';
 import { bodiesAt, altAz, bodyVec, magnitudeLimit, sunTimes, starRise } from './bodies';
 import { gazeAt, gazeToQuat, project, quatToGaze, unproject, ZENITH, type Projection } from './project';
@@ -189,5 +190,14 @@ describe('твоя звезда', () => {
   it('восход Сириуса', () => {
     const t = starRise(101.287, -16.716, 8.6, Date.UTC(2026, 11, 22, 10), LAT, LON)!;
     near(altAz(horizonMatrix(t, LAT, LON), raDecToVec(101.287, -16.716)).alt, 0, 0.8);
+  });
+});
+
+describe('дневной текст читается', () => {
+  it('контраст имён и формы с небом не ниже 4.5 выше 25° над горизонтом', () => {
+    for (let sun = -20; sun <= 70; sun += 2) for (const alt of [25, 40, 60, 90]) {
+      const { zenith, horizon } = skyLab(sun);
+      expect(contrast(hexToRgb('#F6F1E4'), fromOklab(mixLab(horizon, zenith, zenithShare(alt))))).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

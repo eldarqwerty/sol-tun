@@ -70,14 +70,16 @@ export function Poster() {
     engine.setTime(utc);
     engine.lookAt((w, h) => ({ q: gazeToQuat(ZENITH), S: Math.min(w * 0.94, h * 0.88) / 4, cx: w / 2, cy: h / 2 }), 1000);
     const id = window.setTimeout(() => {
+      let live = false; // при подписке приходит старый кадр, а его на холсте уже нет
       const off = engine.onFrame((f) => {
-        if (f.utc !== utc) return;
+        if (!live || f.utc !== utc) return;
         // Сразу после отрисовки холст ещё не очищен: берём с него круг неба.
         const src = document.querySelector<HTMLCanvasElement>('.sky')!, d = disc.current!, R = f.proj.S * 2, k = src.width / f.width;
         d.width = d.height = Math.round(R * 2 * k);
         d.getContext('2d')!.drawImage(src, (f.proj.cx - R) * k, (f.proj.cy - R) * k, R * 2 * k, R * 2 * k, 0, 0, d.width, d.height);
         Object.assign(d.style, { width: `${R * 2}px`, height: `${R * 2}px`, left: `${f.proj.cx - R}px`, top: `${f.proj.cy - R}px` });
       });
+      live = true;
       engine.invalidate();
       requestAnimationFrame(() => requestAnimationFrame(() => { off(); setStage('sheet'); }));
     }, 1040);

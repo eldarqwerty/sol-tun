@@ -50,9 +50,15 @@ export function Labels() {
         const q = line.map((v) => project(f.proj, apply(f.M, v)));
         for (let j = 0; j + 1 < q.length; j++) for (let e = 0; e <= 4; e++) dots.push([q[j].x + (q[j + 1].x - q[j].x) * e / 4, q[j].y + (q[j + 1].y - q[j].y) * e / 4, gang]);
       }
+      if (m === 'chase' && f.lat > 0) {
+        // Аркан от кола к лошадям тоже занят.
+        const a = project(f.proj, apply(f.M, FIGURES[0][0])), b = project(f.proj, apply(f.M, FIGURES[1][3]));
+        for (let e = 0.15; e < 1; e += 0.15) dots.push([a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, false]);
+      }
       // Рисунки погони шире линий: держимся от них дальше.
-      const around = m === 'chase' ? Math.max(16, f.proj.S * 0.05) : 6;
+      const wide = m === 'chase' ? Math.max(16, f.proj.S * 0.05) : 6;
       SKY_NAMES.forEach((n, i) => {
+        const around = n.id === 'pole' ? 6 : wide;
         const [w, h] = sizes[i];
         const v = n.body ? f.bodies.planets.find((p) => p.id === n.body)!.v : n.v!;
         const at = apply(f.M, v), p = project(f.proj, at);

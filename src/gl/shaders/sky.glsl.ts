@@ -33,7 +33,7 @@ void main() {
   vec3 away = mix(uZenith, uHorizon, 0.42);
   away.x += 0.02;
   vec3 hor = mix(uHorizon, mix(away, uHorizon, toward), tw);
-  float share = 1.0 - exp(-max(alt, 0.0) / mix(17.0, 13.0, tw));
+  float share = 1.0 - exp(-max(alt, 0.0) / 12.5);
   vec3 col = fromLab(mix(hor, uZenith, share));
 
   float s = max(dot(h, uSun), 0.0);

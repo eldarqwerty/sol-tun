@@ -184,13 +184,15 @@ export class SkyEngine {
     }
     return this.gaze(view === 'south' ? 180 : tall ? 6 : 0, 36, w, h);
   }
-  private line(h: number) { return clamp(this.floor ? this.floor - 14 : h * 0.52, h * 0.34, h * 0.56); }
+  private line(h: number) { return clamp(this.floor ? this.floor - 14 : h * 0.52, h * 0.34, h * 0.68); }
 
   /** Взгляд на азимут и высоту так, чтобы горизонт остался на своём месте, а под ним степь. */
   gaze(az: number, alt: number, w: number, h: number): Framing {
     const tall = w < h * 0.85, drop = 2 * Math.tan((alt * Math.PI) / 360), base = 2 * Math.tan((36 * Math.PI) / 360);
     const S0 = tall ? Math.min(w * 0.6, (this.line(h) - 64) / 1.12) : Math.min(w * 0.36, h * 0.62);
-    return { q: gazeToQuat(gazeAt(az, alt)), S: (S0 * base) / drop, cx: w / 2, cy: (tall ? this.line(h) : h * 0.867) - base * S0 };
+    // Телефон боком: небо крупнее и чуть правее, слева лежит текст.
+    const flat = h < 520 && !tall, k = flat ? 1.3 : 1;
+    return { q: gazeToQuat(gazeAt(az, alt)), S: (k * S0 * base) / drop, cx: w * (flat ? 0.58 : 0.5), cy: (tall ? this.line(h) : h * 0.867) - k * base * S0 };
   }
 
   setView(view: ViewName, instant = false) {

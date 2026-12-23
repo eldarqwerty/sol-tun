@@ -38,7 +38,7 @@ function rank(q: string, k: string): number {
 
 export function find(ix: Index, query: string, max = 8): CityRow[] {
   const q = fold(query);
-  if (!q) return ix.rows.slice(0, max);
+  if (!q) return ix.rows.filter((r) => r.kk).slice(0, max); // пока ничего не введено, города Казахстана
   const l = latin(q), scored: [number, number][] = [];
   for (let i = 0; i < ix.keys.length; i++) {
     let best = 9;

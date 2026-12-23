@@ -105,7 +105,7 @@ export const en: Content = {
   about: {
     link: 'Sources', title: 'Sources', back: 'To the sky',
     privacy: 'We collect nothing. The date and the city stay in your browser and in the link you send.',
-    names: 'The Kazakh star names come from articles on el.kz, inform.kz, kazpravda.kz and e-history.kz. Different regions had different names for these stars, and the sources disagree in places.',
+    names: 'The Kazakh star names come from articles on el.kz, inform.kz, kazpravda.kz and e\u2011history.kz. Different regions had different names for these stars, and the sources disagree in places.',
     accuracy: 'Positions are computed with the astronomy-engine library. Refraction, proper motion of stars and terrain are not included: the hills on the horizon are drawn.',
     dataTitle: 'Data and software',
     data: [

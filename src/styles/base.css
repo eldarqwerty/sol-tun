@@ -52,6 +52,7 @@ main[data-day] { --soft: var(--star); --line: rgb(246 241 228 / .55); }
 :root[data-low] .ui { visibility: hidden; }
 .scrim { position: fixed; inset: 0; background: var(--steppe); opacity: 0; pointer-events: none; transition: opacity var(--calm) var(--ease); }
 main[data-open] .scrim { opacity: .8; }
+main[data-open] :is(.labels, .figures) { opacity: 0 !important; }
 
 .top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: calc(16px + env(safe-area-inset-top)) var(--pad) 0; }
 .brand { font-size: 24px; font-weight: 500; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
@@ -66,7 +67,9 @@ main[data-open] .scrim { opacity: .8; }
 .word[aria-expanded=true] { text-decoration-thickness: 3px; }
 .s-date { display: block; width: fit-content; font-size: var(--date); font-weight: 300; line-height: 1; margin-left: -.03em; letter-spacing: -.012em; padding: 0 0 .16em; margin-top: 0; margin-bottom: 0; text-decoration-thickness: 1.5px; text-underline-offset: .13em; }
 .s-line { display: block; width: fit-content; font-size: var(--phrase); line-height: 1.35; margin-top: .16em; }
-.s-line .word { font-weight: 500; font-variant-numeric: tabular-nums; }
+.s-line .word { position: relative; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.s-line .word::before { content: ''; position: absolute; inset: 50% -6px auto; height: 46px; transform: translateY(-50%); }
 
 .under { width: fit-content; margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; }
 .note { max-width: 40ch; font-size: 19px; line-height: 1.45; text-wrap: pretty; }
@@ -163,6 +166,26 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
   main[data-open] .form { position: absolute; inset: calc(56px + env(safe-area-inset-top)) 0 0; overflow-y: auto; padding-bottom: 24px; }
   main[data-open] .bottom { visibility: hidden; }
   .cities small { max-width: 52%; }
+}
+
+/* Телефон боком: низко и широко. */
+@media (max-height: 520px) and (min-aspect-ratio: 17/20) {
+  .form { position: absolute; top: calc(50px + env(safe-area-inset-top)); padding: 0; left: max(var(--pad), env(safe-area-inset-left)); }
+  .s-date { font-size: 44px; }
+  .s-pre { display: none; }
+  .under { margin-top: 10px; }
+  .daylight .note { max-width: 34ch; font-size: 17px; }
+  .ui { display: block; }
+  .bottom { position: absolute; flex-direction: row; align-items: flex-end; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .controls { column-gap: 16px; flex-wrap: nowrap; }
+  .act { font-size: 16px; }
+  .wide { display: none; }
+  .narrow { display: inline; }
+  .digits { font-size: 34px; }
+  .readout { display: block; text-align: right; }
+  .hint { display: none; }
+  .readout-note { min-height: 0; }
+  .name-big .name-kz { font-size: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
