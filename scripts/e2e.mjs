@@ -546,7 +546,8 @@ const tests = {
     ok(a.contexts === 0 && a.pressed === 'false', `до включения: ${JSON.stringify(a)}`);
     ok(await sky(p, () => !performance.getEntriesByType('resource').some((r) => r.name.includes('steppe'))), 'звук загрузился заранее');
     const btn = p.getByRole('button', { name: 'Звук' });
-    await btn.click(); await audio(p, 'running');
+    // Вкладку спрятали, пока звук ещё грузится.
+    await btn.click(); await hide(p, true); await audio(p, 'suspended'); await hide(p, false); await audio(p, 'running');
     const c = await heard(p);
     ok(c.contexts === 1 && c.pressed === 'true', `после включения: ${JSON.stringify(c)}`);
     // Скрытая вкладка молчит, потом звук возвращается.
@@ -607,10 +608,9 @@ const tests = {
     await sky(p, `location.hash = '#d=2026-07-15T13:00&${Z}&v=north'`);
     await p.waitForFunction(() => window.__laps.length === 2, null, { timeout: 12000 }).catch(() => { throw new Error('день не зазвучал'); });
     ok(await files() === 'night,day', `днём загружено: ${await files()}`);
-    const level = () => sky(p, () => window.__levels());
-    await p.waitForTimeout(2500); let [n, d] = await level(); ok(d > 0.4 && n < 0.03, `днём: ночь ${n}, день ${d}`);
-    await p.getByRole('button', { name: 'Убрать Солнце' }).click(); await p.waitForTimeout(6000);
-    [n, d] = await level(); ok(n > 0.35 && d < 0.05, `без Солнца: ночь ${n}, день ${d}`);
+    const level = (night, what) => p.waitForFunction((night) => { const [n, d] = window.__levels(); return night ? n > 0.4 && d < 0.03 : d > 0.4 && n < 0.03; }, night, { timeout: 12000 }).catch(async () => { throw new Error(`${what}: ${await sky(p, () => window.__levels())}`); });
+    await level(false, 'днём');
+    await p.getByRole('button', { name: 'Убрать Солнце' }).click(); await level(true, 'без Солнца');
     return p;
   },
   'звук: без Web Audio кнопки нет': async () => {

@@ -102,7 +102,8 @@ export function steppe(ac: AudioContext) {
       for (const e of document.querySelectorAll<HTMLElement>('[data-name][data-on]')) heard.add(e.dataset.name!);
       frame = engine.frame;
       rest();
-      if (!document.hidden) wake();
+      // Вкладку могли спрятать, пока звук загружался: контекст уже идёт, усыпляем его.
+      if (document.hidden) sleep(); else wake();
     },
     off() { on = false; sleep(); },
   };
