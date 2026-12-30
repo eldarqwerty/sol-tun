@@ -210,7 +210,7 @@ export class SkyEngine {
   get heading() { const { F } = quatToGaze(this.cur.q); return azimuth(F); }
   /** Стоим и смотрим на полюс, как в начале. */
   get atHome() { return this.view !== 'zenith' && !this.look && !this.custom; }
-  private line(h: number) { return clamp(this.floor ? this.floor - WORDS : h * 0.52, h * 0.34, h * 0.68); }
+  private line(h: number) { return clamp(this.floor ? this.floor - WORDS : h * 0.52, h * 0.27, h * 0.68); }
 
   /** Взгляд на азимут и высоту так, чтобы горизонт остался на своём месте, а под ним степь. */
   gaze(az: number, alt: number, w: number, h: number): Framing {

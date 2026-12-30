@@ -107,7 +107,7 @@ export function Facts({ onReady }: { onReady: () => void }) {
         </div>
       ))}
       {your && (
-        <div className="fact" data-fact={facts.length}>
+        <div className="fact" id="your-star" tabIndex={-1} role="group" aria-label={t.yourStar.title} data-fact={facts.length}>
           <StarArt />
           <div className="fact-body"><YourStar key={shown.utc} found={your} active={active === facts.length} /></div>
         </div>
@@ -115,6 +115,8 @@ export function Facts({ onReady }: { onReady: () => void }) {
       <div className="fact-last">
         <p className="fact-more">{t.facts.names}</p>
         <button type="button" className="link" onClick={home}>{t.facts.back}</button>
+        {/* На телефоне в шапке для источников нет места. */}
+        <button type="button" className="link narrow" onClick={() => useSky.setState({ mode: 'about' })}>{t.about.link}</button>
       </div>
     </section>
   );

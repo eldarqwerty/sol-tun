@@ -15,6 +15,8 @@ export const en: Content = {
   langName: 'Eng',
   langLabel: 'Language',
   sentence: { pre: 'The sky on', line: (city) => ['at ', 'TIME', city ? ', over ' : ', over the point ', 'CITY'] },
+  /** Первый экран и то, что проступает после него. */
+  ask: { question: 'What was the sky like the night you were born?', pick: 'Choose a date', today: 'See tonight’s sky', star: 'Find your star' },
   change: { date: 'Change the date', time: 'Change the time', city: 'Change the city' },
   unsure: 'I don’t remember exactly',
   unsureOn: 'Approximate time',
@@ -24,6 +26,7 @@ export const en: Content = {
   nowBtn: 'Back to the chosen minute',
   nowShort: 'Now',
   actions: {
+    more: 'More',
     lie: 'Lie on the grass', stand: 'Stand up', trails: 'Trails', chase: 'Show the chase', poster: 'Make a poster',
     facts: (t) => v(t, 'What happened that night', 'What is happening now', 'What will happen that night'), link: 'Copy link', linkShort: 'Link', copied: 'Link copied', copyFail: 'Copy the address from the browser bar',
   },

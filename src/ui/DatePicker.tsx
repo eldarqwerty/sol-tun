@@ -17,6 +17,8 @@ function Wheel({ label, items, value, onChange, wide }: WheelProps) {
     const e = el.current!;
     if (Math.round(e.scrollTop / ROW) !== value) { own.current = true; e.scrollTop = value * ROW; }
   }, [value, items.length]);
+  // «Готово» могут нажать, пока колонка ещё докатывается.
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const pick = (i: number) => onChange(Math.min(items.length - 1, Math.max(0, i)));
   return (

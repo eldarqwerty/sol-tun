@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { findYourStar, yearsSince } from '../astro/yourStar';
 import { clock, dateWords } from '../content';
 import { placeName, sameMoment, tenseOf, useSky, useT, type Panel } from '../store/sky';
 import { engine } from '../gl/engine';
@@ -8,9 +9,9 @@ const TimePicker = lazy(() => import('./DatePicker').then((m) => ({ default: m.T
 const CitySearch = lazy(() => import('./CitySearch').then((m) => ({ default: m.CitySearch })));
 
 /** Форма это предложение: «Небо 23 декабря 2026, в 23:00, над городом Жезказган». */
-export function SkyForm() {
+export function SkyForm({ onStar }: { onStar: () => void }) {
   const t = useT();
-  const { lang, draft, shown, started, panel, daylight, sunRemoved, view, set, edit, show, toggleSun } = useSky();
+  const { lang, draft, shown, started, ask, reveal, panel, daylight, sunRemoved, view, set, edit, show, showToday, toggleSun } = useSky();
   const root = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [spinning, setSpinning] = useState(false);
@@ -20,14 +21,21 @@ export function SkyForm() {
     opener.current = e.currentTarget;
     set({ panel: panel === p ? null : p });
   };
-  const close = () => { set({ panel: null }); opener.current?.focus({ preventScroll: true }); };
+  /** Закрыть выбор. С первого экрана уходим к предложению, если дата выбрана, иначе остаётся вопрос. */
+  const settle = (sure: boolean) => {
+    const s = useSky.getState();
+    set({ panel: null, ask: s.ask === 'ask' && (sure || !sameMoment(s.draft, s.shown)) ? 'born' : s.ask });
+  };
+  const close = (sure = true) => { settle(sure); opener.current?.focus({ preventScroll: true }); };
+  // Кнопка «Выбрать дату» исчезла вместе с вопросом: следующий шаг это «Показать ту ночь».
+  useEffect(() => { if (ask === 'born') root.current!.querySelector<HTMLElement>('.cta')?.focus({ preventScroll: true }); }, [ask]);
 
   useEffect(() => {
     if (panel) engine.paused.add('panel'); else engine.paused.delete('panel');
     engine.wake();
     if (!panel) return;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    const out = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) set({ panel: null }); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(false); } };
+    const out = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) settle(false); };
     window.addEventListener('keydown', key);
     window.addEventListener('pointerdown', out, true);
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('pointerdown', out, true); };
@@ -41,6 +49,9 @@ export function SkyForm() {
       engine.setFloor(el.getBoundingClientRect().top);
     });
     ro.observe(el);
+    // Строка действий под формой тоже меняет высоту и двигает форму.
+    const under = el.parentElement!.querySelector('.bottom');
+    if (under) ro.observe(under);
     return () => ro.disconnect();
   }, []);
 
@@ -54,10 +65,12 @@ export function SkyForm() {
     <button type="button" className={`word ${cls}`} data-form={p} data-solid={p === 'date' ? '' : undefined} aria-expanded={panel === p} aria-label={`${label}: ${text}`} onClick={open(p)}>{text}</button>
   );
   const approxNote = draft.approx;
+  const star = useMemo(() => started && !!findYourStar(yearsSince(shown.utc, Date.now()), shown.place.lat), [started, shown]);
+  const lit = daylight && !sunRemoved;
 
   return (
     <div ref={root} className="form" data-panel={panel ?? undefined} data-view={view}>
-      <h1 className="sentence">
+      {ask === 'ask' ? <h1 className="question" data-solid="">{t.ask.question}</h1> : <h1 className="sentence">
         <span className="s-pre" data-solid="">{t.sentence.pre}</span>
         {word('date', dateWords(draft.local, lang), t.change.date, 's-date')}
         <span className="s-line" data-solid="">
@@ -66,19 +79,25 @@ export function SkyForm() {
               : part === 'CITY' ? <span key={i}>{word('city', placeName(draft.place, lang), t.change.city)}</span>
                 : <span key={i}>{part}</span>)}
         </span>
-      </h1>
+      </h1>}
 
       {panel && (
         <div className="panel">
           <Suspense fallback={<p className="note">…</p>}>
-            {panel === 'date' && <DatePicker onDone={close} />}
-            {panel === 'time' && <TimePicker onDone={close} />}
-            {panel === 'city' && <CitySearch onDone={close} />}
+            {panel === 'date' && <DatePicker onDone={() => close()} />}
+            {panel === 'time' && <TimePicker onDone={() => close()} />}
+            {panel === 'city' && <CitySearch onDone={() => close()} />}
           </Suspense>
         </div>
       )}
 
-      {!panel && (
+      {!panel && ask === 'ask' && (
+        <div className="under" data-solid="">
+          <button type="button" className="cta" data-form="date" onClick={open('date')}>{t.ask.pick}</button>
+          <button type="button" className="link" onClick={showToday}>{t.ask.today}</button>
+        </div>
+      )}
+      {!panel && ask !== 'ask' && (
         <div className="under" data-solid="">
           {pending && !spinning && (
             <>
@@ -96,6 +115,10 @@ export function SkyForm() {
             </div>
           )}
           {!pending && !spinning && shown.place.lat < 0 && !daylight && <p className="note">{t.noPole}</p>}
+          {/* Место держим заранее, чтобы на телефоне горизонт не сдвинулся, когда ссылка проступит. */}
+          {star && (spinning || (!pending && !lit)) && (
+            <button type="button" className="link star-link" data-on={(!spinning && !pending && reveal >= 4) || undefined} onClick={onStar}>{t.ask.star}</button>
+          )}
         </div>
       )}
     </div>

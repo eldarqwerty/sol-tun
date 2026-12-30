@@ -35,11 +35,15 @@ export function Sides() {
   useEffect(() => {
     if (!on) return;
     const els = [...root.current!.children] as HTMLElement[];
-    let sizes: [number, number][] = [], pad = 12;
-    const measure = () => { pad = Math.max(12, parseFloat(getComputedStyle(root.current!).paddingLeft)) - PAD; sizes = els.map((e) => [e.offsetWidth, (e.firstElementChild as HTMLElement).offsetHeight]); engine.invalidate(); };
+    // На телефоне форма сама стоит под словами. Боком её текст спускается ниже линии земли: слова обходят его снизу.
+    const form = document.querySelector('.form');
+    let sizes: [number, number][] = [], pad = 12, solid: DOMRect[] = [];
+    const measure = () => { pad = Math.max(12, parseFloat(getComputedStyle(root.current!).paddingLeft)) - PAD; sizes = els.map((e) => [e.offsetWidth, (e.firstElementChild as HTMLElement).offsetHeight]); solid = form ? [...form.querySelectorAll('[data-solid]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width) : []; engine.invalidate(); };
     measure();
     document.fonts?.ready.then(measure);
     addEventListener('resize', measure);
+    const ro = new ResizeObserver(measure);
+    if (form) ro.observe(form);
     const hand = els.map(() => 0), push = els.map(() => 0);
     let before = 0, front = -1;
     const off = engine.onFrame((f) => {
@@ -64,14 +68,15 @@ export function Sides() {
         push[i] = Number.isNaN(push[i]) ? want : push[i] + (want - push[i]) * (engine.reduced ? 1 : ease);
         if (Math.abs(want - push[i]) > 0.5) engine.invalidate(); else push[i] = want;
         const x = own + push[i], half = s.w / 2 - PAD, h = sizes[i][1];
-        const y = Math.max(edge(f, x - half), edge(f, x), edge(f, x + half)) + DROP;
+        let y = Math.max(edge(f, x - half), edge(f, x), edge(f, x + half)) + DROP;
+        if (!engine.portrait) for (const r of solid) if (x + half > r.left && x - half < r.right && y + h > r.top && y < r.bottom + 12) y = r.bottom + 12;
         els[i].style.transform = `translate3d(${(x - s.w / 2).toFixed(1)}px,${(y + h / 2 - HALF).toFixed(1)}px,0)`;
         sideBoxes.push([x - half, y, x + half, y + h]);
       });
       const near = Math.round(look / 90) % 4;
       if (near !== front) { front = near; els.forEach((e, i) => { if (i === near) e.setAttribute('aria-current', 'true'); else e.removeAttribute('aria-current'); }); }
     });
-    return () => { off(); removeEventListener('resize', measure); sideBoxes = []; };
+    return () => { off(); ro.disconnect(); removeEventListener('resize', measure); sideBoxes = []; };
   }, [on, t]);
 
   return (

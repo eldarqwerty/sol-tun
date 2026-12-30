@@ -30,6 +30,8 @@ interface State {
   shown: Shown;
   /** Человек уже нажимал «Показать ту ночь» или пришёл по ссылке. */
   started: boolean;
+  /** Первый визит без ссылки: 'ask' вопрос на экране, 'born' дата рождения выбрана, но ночь ещё не показана. */
+  ask: null | 'ask' | 'born';
   panel: Panel;
   mode: Mode;
   view: ViewName;
@@ -49,6 +51,8 @@ interface State {
   setLang: (l: Lang) => void;
   edit: (p: Partial<Moment>) => void;
   show: () => void;
+  /** Сразу к обычному экрану с сегодняшним вечером. */
+  showToday: () => void;
   /** Лечь на траву или встать. */
   setView: (v: ViewName) => void;
   /** Повернуться лицом к азимуту. */
@@ -63,6 +67,7 @@ export const resolve = (m: Moment): Shown => {
 export const placeName = (p: Place, lang: Lang) => p.names?.[lang] ?? p.name;
 export const sameMoment = (a: Moment, b: Moment) =>
   toIso(a.local) === toIso(b.local) && a.place.lat === b.place.lat && a.place.lon === b.place.lon;
+const sameDay = (a: LocalTime, b: LocalTime) => a.y === b.y && a.m === b.m && a.d === b.d;
 export const tenseOf = (utc: number): Tense => {
   const d = utc - Date.now();
   return Math.abs(d) < 45 * 60000 ? 'now' : d < 0 ? 'past' : 'future';
@@ -90,6 +95,7 @@ export const useSky = create<State>((set, get) => ({
   draft: first,
   shown: first,
   started: false,
+  ask: null,
   panel: null,
   mode: 'sky',
   view: 'north',
@@ -108,12 +114,19 @@ export const useSky = create<State>((set, get) => ({
   },
   edit: (p) => set({ draft: { ...get().draft, ...p } }),
   show: () => {
-    const shown = resolve(get().draft);
-    set({ shown, draft: shown, started: true, panel: null, reveal: 0, sunRemoved: false, birthday: false });
+    const shown = resolve(get().draft), { ask, birthday, shown: old } = get();
+    // Ночь рождения остаётся ею, пока не сменили день: время и город можно уточнять.
+    const born = ask === 'born' || (birthday && sameDay(old.local, shown.local));
+    set({ shown, draft: shown, started: true, ask: null, panel: null, reveal: 0, sunRemoved: false, birthday: born });
     engine.setCover(false);
     aim(shown, get().view);
     writeHash(shown, get().view, null);
     engine.spinTo(shown.utc, shown.place.lat, shown.place.lon, revealNames);
+  },
+  showToday: () => {
+    const { shown, view, az } = get();
+    set({ started: true, ask: null, draft: shown });
+    writeHash(shown, view, az);
   },
   setView: (view) => {
     if (view === get().view) return;
@@ -258,6 +271,7 @@ export async function boot() {
     engine.setTime(shown.utc);
   } else {
     const s = useSky.getState().shown;
+    useSky.setState({ ask: 'ask' });
     engine.lat = s.place.lat; engine.lon = s.place.lon;
     engine.setTime(s.utc);
   }

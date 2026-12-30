@@ -20,9 +20,9 @@ const About = lazy(() => import('./About').then((m) => ({ default: m.About })));
 
 export function App() {
   const t = useT();
-  const { lang, setLang, mode, set, panel, daylight, sunRemoved } = useSky();
+  const { lang, setLang, mode, set, panel, daylight, sunRemoved, ask } = useSky();
   const [facts, setFacts] = useState(false);
-  const jump = useRef(false);
+  const jump = useRef<'' | 'title' | 'star'>('');
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -80,14 +80,14 @@ export function App() {
     if (mode === 'chase' || mode === 'poster') scrollTo(0, 0);
   }, [mode]);
 
-  const toFacts = () => {
+  const toFacts = (to: 'title' | 'star') => {
     setFacts(true);
-    if (facts) scrollToFacts(); else jump.current = true;
+    if (facts && document.getElementById('facts')) scrollToFacts(to); else jump.current = to;
   };
 
   return (
     <>
-      <main data-day={(daylight && !sunRemoved) || undefined} data-mode={mode} data-open={panel ?? undefined}>
+      <main data-day={(daylight && !sunRemoved) || undefined} data-mode={mode} data-ask={ask === 'ask' || undefined} data-open={panel ?? undefined}>
         <Stage />
         <Figures />
         <Sides />
@@ -101,9 +101,9 @@ export function App() {
               <button type="button" className="lang about-link" onClick={() => set({ mode: 'about' })}>{t.about.link}</button>
             </div>
           </header>
-          {mode !== 'chase' && <SkyForm />}
+          {mode !== 'chase' && <SkyForm onStar={() => toFacts('star')} />}
           <div className="bottom">
-            <Controls onFacts={toFacts} />
+            {ask !== 'ask' && <Controls onFacts={() => toFacts('title')} />}
             <TimeReadout />
           </div>
           <Summary />
@@ -113,13 +113,18 @@ export function App() {
           {mode === 'poster' && <Poster />}
           {mode === 'about' && <About />}
         </Suspense>
-        <Suspense fallback={null}>{facts && (mode === 'sky' || mode === 'about') && <Facts onReady={() => { if (jump.current) { jump.current = false; scrollToFacts(); } }} />}</Suspense>
+        <Suspense fallback={null}>{facts && (mode === 'sky' || mode === 'about') && <Facts onReady={() => { if (jump.current) { scrollToFacts(jump.current); jump.current = ''; } }} />}</Suspense>
       </main>
     </>
   );
 }
 
-export const scrollToFacts = () => window.scrollTo({ top: innerHeight, behavior: engine.reduced ? 'auto' : 'smooth' });
+/** К началу фактов или сразу к блоку «Твоя звезда». */
+function scrollToFacts(to: 'title' | 'star') {
+  const el = to === 'star' ? document.getElementById('your-star') : null;
+  window.scrollTo({ top: el ? el.getBoundingClientRect().top + scrollY - innerHeight * 0.52 : innerHeight, behavior: engine.reduced ? 'auto' : 'smooth' });
+  el?.focus({ preventScroll: true });
+}
 
 /** Описание неба для диктора. Меняется, когда вращение остановилось. */
 function Summary() {
