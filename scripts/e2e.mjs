@@ -59,6 +59,8 @@ const spy = () => { const A = window.AudioContext; window.__acs = []; window.Aud
 const heard = (p) => sky(p, () => ({ contexts: window.__acs.length, state: window.__acs.at(-1)?.state, notes: window.__notes, pressed: document.querySelector('[data-sound]')?.getAttribute('aria-pressed') }));
 const audio = (p, state) => p.waitForFunction((s) => window.__acs.at(-1)?.state === s, state, { timeout: 5000 }).catch(async () => { throw new Error(`звук ${JSON.stringify(await heard(p))}, ждали ${state}`); });
 const hide = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+/** То же, когда экран улёгся: горизонт догоняет форму. Настоящее наложение за две секунды не исчезнет. */
+const settled = async (p) => { let x = []; for (let i = 0; i < 14; i++) { await p.waitForTimeout(150); x = await clashes(p); if (!x.length) break; } return x; };
 const all = (p) => p.locator('#facts').evaluate((e) => [...e.querySelectorAll('p, h2, label')].map((x) => x.textContent).join(' '));
 
 const tests = {
@@ -195,7 +197,7 @@ const tests = {
     await p.waitForTimeout(6800);
     ok(Math.abs(await sky(p, () => window.__sky.omega)) < 0.5, 'не остановилось');
     await p.getByRole('button', { name: 'Вернуться к выбранной минуте' }).click();
-    await p.waitForTimeout(1700);
+    await p.waitForFunction(() => !window.__sky.running, null, { timeout: 6000 });
     near(await sky(p, () => window.__sky.utc / 60000), Date.UTC(1996, 7, 14, 19) / 60000, 1, 'возврат к минуте');
     return p;
   },
@@ -298,10 +300,10 @@ const tests = {
       if (last) await last.context().close();
       last = p;
       for (const l of ['Рус', 'Қаз', 'Eng']) {
-        await p.getByRole('button', { name: l, exact: true }).click(); await p.waitForTimeout(150);
-        for (const x of await clashes(p)) bad.push(`${what} ${l}: ${x}`);
+        await p.getByRole('button', { name: l, exact: true }).click();
+        for (const x of await settled(p)) bad.push(`${what} ${l}: ${x}`);
         const more = p.locator('.more-btn');
-        if (await more.count()) { await more.click(); await p.waitForTimeout(150); for (const x of await clashes(p)) bad.push(`${what} ${l}, «Ещё»: ${x}`); await more.click(); }
+        if (await more.count()) { await more.click(); for (const x of await settled(p)) bad.push(`${what} ${l}, «Ещё»: ${x}`); await more.click(); }
       }
     }
     ok(!bad.length, `${bad.length}: ${bad.slice(0, 12).join('; ')}`);

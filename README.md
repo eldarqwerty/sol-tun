@@ -6,7 +6,7 @@
 
 [Русская версия](README.ru.md)
 
-Enter a date, a time and a city. Drag the sky and it turns around Polaris while the clock follows. If it was daytime, remove the Sun and see the stars that were there. The sky carries its Kazakh names: Temirqazyq, the iron stake; two horses tied to it, Aqbozat and Kökbozat; and Jetiqaraqshy, seven robbers who chase them all night. You can find a star whose light left it when you were born, and save the sky as a poster.
+Enter a date, a time and a city. Drag the sky and it turns around Polaris while the clock follows. Drag the steppe and you turn yourself while time stands still: in winter Orion's Belt and Sirius are in the south. If it was daytime, remove the Sun and see the stars that were there. The sky carries its Kazakh names: Temirqazyq, the iron stake; two horses tied to it, Aqbozat and Kökbozat; and Jetiqaraqshy, seven robbers who chase them all night. You can find a star whose light left it when you were born, and save the sky as a poster. Turn the sound on and you hear the wind, crickets on summer nights, and one dombra note for each name.
 
 Everything runs in the browser. There is no server and no analytics, and the site never asks for your location.
 
@@ -38,7 +38,9 @@ flowchart LR
    `Δt = (H₂ − H₁) / 15.041° × 1 hour`
 
    The star you took stays under your finger. Within 3° of the pole the grip weakens, because the hour angle jumps there.
-5. **The Sun's altitude sets the colour of the sky** and the faintest visible magnitude. Colours are mixed in OKLab. "Remove the Sun" animates only this altitude, and the stars don't move.
+5. **The steppe.** If the hand takes hold below the ground line, the azimuth of the view changes and time stands still. The horizon stays level at every angle. A link keeps the turned view in `az`.
+6. **The Sun's altitude sets the colour of the sky** and the faintest visible magnitude. Colours are mixed in OKLab. "Remove the Sun" animates only this altitude, and the stars don't move.
+7. **Sound** is synthesised with Web Audio, with no audio files. The crickets know the date, the latitude and the Sun's altitude: they sing in July in Zhezkazgan and in January in Sydney. Until you press "Sound", the site is silent and loads nothing for it.
 
 ## Accuracy
 
@@ -96,7 +98,7 @@ npm install
 npm run dev
 ```
 
-`npm test` checks the astronomy. `npm run build` builds the site into `dist`. `npm run data` rebuilds the star and city files. `npm run e2e` checks the built site in a browser and needs a globally installed Playwright.
+`npm test` checks the astronomy, turning, links and the cricket season. `npm run build` builds the site into `dist`. `npm run data` rebuilds the star and city files. `npm run e2e` checks the built site in a browser and needs a globally installed Playwright.
 
 ## What was done with AI
 

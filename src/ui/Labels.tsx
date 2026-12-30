@@ -73,6 +73,8 @@ export function Labels() {
               [ux * (n.out * k + 18) - w / 2 + (ux * w) / 2, uy * (n.out * k + 18) - h / 2 + (uy * h) / 2],
               [-w / 2, n.out * k + 22], [-w - n.out * k - 26, -h / 2], [n.out * k + 26, -h / 2], [-w * 0.8, n.out * k + 24], [-w / 2, -h - n.out * k - 22], [-w * 0.8, -h - n.out * k - 22],
               [-w * 0.2, n.out * k + 22], [-w * 0.2, -h - n.out * k - 22], [n.out * k + 26, n.out * k * 0.6], [-w - n.out * k - 26, n.out * k * 0.6],
+              // На узком экране над фигурой уже стоит имя кола: встаём строкой выше.
+              ...[0.4, 0.5, 0.6].map((q): [number, number] => [-w * q, -2.5 * h - n.out! * k - 20]),
             ]
             : [[14, -h / 2 - 2], [-w - 14, -h / 2 - 2], [-w / 2, 14], [-w / 2, -h - 14]];
         const free = (o: [number, number]) => {
@@ -101,7 +103,8 @@ export function Labels() {
         let ok = reveal >= step && p.visible && altitude(at) > (n.big ? 5 : 7) && n.mag < lim - 0.4 && inside && count < MAX && f.proj.S * f.zoom > 60
           && !engine.spinning && Math.abs(f.blur) < 26 && !(n.big && n.id !== 'pole' && f.lat < 0) && !(m === 'chase' && (!n.big || (!fits && n.id !== 'pole')));
         if (ok) ok = !boxes.some((b) => hit(b, box)) && !busy.some((b) => hit(b, box));
-        if (ok) { boxes.push(box); count++; }
+        // Вокруг имени воздух: два имени рядом не должны читаться как одно.
+        if (ok) { boxes.push([x - 14, y - 2, x + w + 14, y + h + 2]); count++; }
         if (ok !== shown[i]) { shown[i] = ok; els[i].toggleAttribute('data-on', ok); if (ok) named.forEach((say) => say(n.id)); }
         if (ok || shown[i] || els[i].style.opacity !== '0') els[i].style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
       });
