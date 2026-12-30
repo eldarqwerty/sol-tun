@@ -1,3 +1,5 @@
+# Sol tün
+
 **Sol tün shows the real sky over a place at a given minute, and you turn it by hand:** https://eldarqwerty.github.io/sol-tun/
 
 ![The hand turns the sky, the Sun is removed, the chase, the poster](docs/sol-tun.webp)
