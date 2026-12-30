@@ -15,7 +15,7 @@ Vite, React 19, TypeScript strict, WebGL2 без библиотек, astronomy-e
 - `src/gl` движок неба: `engine.ts` время, взгляд, рука; `renderer.ts` и слои рисуют; `fallback2d.ts` без WebGL2
 - `src/poster` плакат: одна сцена, два вывода (Canvas 2D и SVG)
 - `src/store/sky.ts` состояние интерфейса, куда смотрит человек и адрес после `#`
-- `src/sound` звук степи: `switch.ts` выключатель (в первой загрузке), `steppe.ts` слушает небо, `air.ts` записи ночи и дня (`files/*.mp3`), `synth.ts` струна, `tune.ts` наигрыш домбры, `season.ts` сколько на слух дня, `levels.ts` все громкости. До нажатия `AudioContext` не создаётся
+- `src/sound` звук степи: `switch.ts` выключатель и громкость (в первой загрузке), `steppe.ts` слушает небо, `air.ts` записи ночи и дня (`files/*.mp3`) и узлы, `season.ts` сколько на слух дня, `levels.ts` все громкости. До нажатия `AudioContext` не создаётся
 - `src/content` тексты на трёх языках и казахские имена
 - Подарок: `src/store/gift.ts` текст в ссылке (`g=`), `src/ui/Give.tsx` форма, `src/ui/Unwrap.tsx` открытие, оба файла ленивые
 - `src/ui` React. Всё, что движется вместе с небом, обновляется из `engine.onFrame`, а не через состояние React

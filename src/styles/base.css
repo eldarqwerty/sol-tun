@@ -71,15 +71,26 @@ main[data-open] .scrim { opacity: .8; }
 main[data-open] :is(.labels, .figures) { opacity: 0 !important; }
 
 .top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: calc(16px + env(safe-area-inset-top)) var(--pad) 0; }
-.brand { font-size: 24px; font-weight: 500; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
-.langs, .langs-pick { display: flex; gap: 4px; }
-.langs { margin-right: -10px; }
-.lang { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 17px; color: var(--soft); transition: color var(--fast) ease; }
+.brand { font-size: 30px; font-weight: 300; letter-spacing: .005em; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+.mark { width: 38px; height: 38px; flex: none; }
+.langs, .langs-pick { display: flex; align-items: center; }
+.langs { margin-right: -12px; }
+/* Язык, звук и источники это разные вещи: между ними тонкая черта. */
+.langs > * + * { margin-left: 25px; }
+.langs > * + *::before { content: ''; position: absolute; left: -13px; top: 14px; height: 16px; width: 1px; background: var(--line); }
+.lang { position: relative; min-height: 44px; min-width: 44px; padding: 0 12px; font-size: 18px; color: var(--soft); transition: color var(--fast) ease; }
 .lang[aria-pressed=true] { color: var(--star); }
 .langs-pick .lang[aria-pressed=true] { font-weight: 600; }
-/* Звук включён: слово подчёркнуто, как выбранные дата и город. */
-.sound { text-decoration: none 1.5px transparent; text-underline-offset: 6px; transition: color var(--fast) ease, text-decoration-color var(--fast) ease; }
-.sound[aria-pressed=true] { text-decoration: underline 1.5px var(--robbers); }
+.sound-box { position: relative; }
+.sound { display: inline-flex; align-items: center; gap: 9px; }
+.wave { width: 24px; height: 16px; flex: none; overflow: visible; }
+.wave path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-origin: 12px 8px; transition: transform var(--calm) var(--ease), stroke var(--calm) ease; }
+.sound[aria-pressed=true] .wave path { stroke: var(--robbers); }
+main[data-day] .sound[aria-pressed=true] .wave path { stroke: var(--star); }
+/* Громкость висит под словом «Звук» и ничего в шапке не сдвигает. */
+.sound-box .volume { position: absolute; top: 100%; left: 12px; width: 110px; margin-top: -10px; }
+.sound-box .volume::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -6px; }
+.sound-box .volume::-moz-range-thumb { width: 14px; height: 14px; }
 
 .form { position: absolute; left: var(--pad); top: clamp(72px, 10.5vh, 108px); width: fit-content; max-width: min(1100px, calc(100vw - 2 * var(--pad))); }
 .sentence { font-weight: 300; line-height: 1; transform-origin: 0 0; transition: transform 900ms var(--ease); }
@@ -178,6 +189,15 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 /* ——— телефон ——— */
 @media (max-width: 760px), (max-aspect-ratio: 17/20) {
   .top { padding-top: calc(6px + env(safe-area-inset-top)); }
+  .brand { font-size: 23px; font-weight: 400; gap: 8px; }
+  .mark { width: 28px; height: 28px; }
+  .langs { margin-right: -6px; }
+  .langs > * + * { margin-left: 0; }
+  .langs > * + *::before { display: none; }
+  .lang { padding: 0 6px; font-size: 17px; }
+  .sound { gap: 6px; }
+  .wave { width: 18px; }
+  .sound-box .volume { left: auto; right: 6px; width: 120px; }
   .readout-note { flex-wrap: wrap; gap: 0 10px; }
   .readout-note:has(.link) { font-size: 16px; }
   .readout-note .link { font-size: 16px; }
@@ -228,6 +248,8 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 
 /* Телефон боком: низко и широко. */
 @media (max-height: 520px) and (min-aspect-ratio: 17/20) {
+  .brand { font-size: 24px; font-weight: 400; gap: 9px; }
+  .mark { width: 28px; height: 28px; }
   .form { position: absolute; top: calc(50px + env(safe-area-inset-top)); padding: 0; left: max(var(--pad), env(safe-area-inset-left)); }
   .s-date { font-size: 44px; }
   .s-pre { display: none; }
@@ -394,3 +416,5 @@ main[data-mode=poster] :is(.ui, .labels, .figures), main:is([data-mode=about], [
   .sheet { height: auto; width: min(100%, 62svh); }
   .poster-side { width: 100%; max-width: 460px; }
 }
+
+@media (max-width: 350px) { .mark { display: none; } }

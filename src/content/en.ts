@@ -15,6 +15,7 @@ export const en: Content = {
   langName: 'Eng',
   langLabel: 'Language',
   sound: 'Sound',
+  volume: 'Volume',
   sentence: { pre: 'The sky on', line: (city) => ['at ', 'TIME', city ? ', over ' : ', over the point ', 'CITY'] },
   /** Первый экран и то, что проступает после него. */
   ask: { question: 'What was the sky like the night you were born?', pick: 'Choose a date', today: 'See the sky right now', star: 'Find your star' },

@@ -27,6 +27,7 @@ export const ru = {
   langName: 'Рус',
   langLabel: 'Язык',
   sound: 'Звук',
+  volume: 'Громкость',
   sentence: {
     pre: 'Небо',
     line: (city: boolean) => ['в ', 'TIME', city ? ', над городом ' : ', над точкой ', 'CITY'],

@@ -233,9 +233,6 @@ export function chosen(az: number, s: Shown): number | null {
   return !dayAt(s) && (a === home || a === engine.usualAz(s.place.lat)) ? null : a;
 }
 
-/** Кому сказать, что имя только что проступило на небе. */
-export const named = new Set<(id: string) => void>();
-
 let hashTimer = 0;
 engine.onTurn((done) => {
   // Повернулся сам: Солнце больше не ведёт взгляд.

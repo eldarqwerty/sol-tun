@@ -6,7 +6,7 @@
 
 [Русская версия](README.ru.md)
 
-Enter a date, a time and a city. Drag the sky and it turns around Polaris while the clock follows. Drag the steppe and you turn yourself while time stands still: in winter Orion's Belt and Sirius are in the south. If it was daytime, remove the Sun and see the stars that were there. The sky carries its Kazakh names: Temirqazyq, the iron stake; two horses tied to it, Aqbozat and Kökbozat; and Jetiqaraqshy, seven robbers who chase them all night. You can find a star whose light left it when you were born, and save the sky as a poster. Turn the sound on and you hear a cold, wide night or a living steppe by day, a dombra tune, and one note for each name.
+Enter a date, a time and a city. Drag the sky and it turns around Polaris while the clock follows. Drag the steppe and you turn yourself while time stands still: in winter Orion's Belt and Sirius are in the south. If it was daytime, remove the Sun and see the stars that were there. The sky carries its Kazakh names: Temirqazyq, the iron stake; two horses tied to it, Aqbozat and Kökbozat; and Jetiqaraqshy, seven robbers who chase them all night. You can find a star whose light left it when you were born, and save the sky as a poster. Turn the sound on and you hear a cold, wide night or a living steppe by day.
 
 You can give a sky as a gift. Pick a night, write a few words and send the link: your friend's sky turns to that night by itself, then a star and your words appear. The names and words live inside the link, after `#`, and never reach a server.
 
@@ -42,7 +42,7 @@ flowchart LR
    The star you took stays under your finger. Within 3° of the pole the grip weakens, because the hour angle jumps there.
 5. **The steppe.** If the hand takes hold below the ground line, the azimuth of the view changes and time stands still. The horizon stays level at every angle. A link keeps the turned view in `az`.
 6. **The Sun's altitude sets the colour of the sky** and the faintest visible magnitude. Colours are mixed in OKLab. "Remove the Sun" animates only this altitude, and the stars don't move.
-7. **Sound** follows the sky. Two recordings made for this site, night and day, cross-fade with the Sun's altitude at equal power. Under snow the birds fall silent and only the wind is left. The dombra string is synthesised with Web Audio. Until you press "Sound", the site is silent and loads nothing for it.
+7. **Sound** follows the sky. Two recordings made for this site, night and day, cross-fade with the Sun's altitude at equal power. Under snow the birds fall silent and only the wind is left. The slider under "Sound" sets the volume, and the site remembers it. Until you press "Sound", the site is silent and loads nothing for it.
 
 ## Accuracy
 

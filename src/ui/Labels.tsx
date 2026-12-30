@@ -5,7 +5,7 @@ import { figVec, HORSE_BOWL, ROBBERS_LINE, ROPE, SKY_NAMES } from '../content/ka
 import { number } from '../content';
 import { engine } from '../gl/engine';
 import type { Frame } from '../gl/frame';
-import { named, useSky, useT } from '../store/sky';
+import { useSky, useT } from '../store/sky';
 import { useHover } from './hover';
 import { sideBoxes } from './Sides';
 import { measureText } from './textBoxes';
@@ -107,7 +107,7 @@ export function Labels() {
         if (ok) ok = !boxes.some((b) => hit(b, box)) && !busy.some((b) => hit(b, box));
         // Вокруг имени воздух: два имени рядом не должны читаться как одно.
         if (ok) { boxes.push([x - 14, y - 2, x + w + 14, y + h + 2]); count++; }
-        if (ok !== shown[i]) { shown[i] = ok; els[i].toggleAttribute('data-on', ok); if (ok) named.forEach((say) => say(n.id)); }
+        if (ok !== shown[i]) { shown[i] = ok; els[i].toggleAttribute('data-on', ok); }
         if (ok || shown[i] || els[i].style.opacity !== '0') els[i].style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
       });
     });

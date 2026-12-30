@@ -55,7 +55,7 @@ const clashes = (p) => sky(p, () => {
   return out;
 });
 /** Считаем звуковые контексты и запоминаем последний. */
-const spy = () => { const A = window.AudioContext; window.__acs = []; window.AudioContext = class extends A { constructor(...a) { super(...a); window.__acs.push(this); } }; const s = AudioBufferSourceNode.prototype.start; window.__notes = window.__tune = 0; AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) this.buffer.duration > 3 ? window.__notes++ : window.__tune++; return s.apply(this, a); }; };
+const spy = () => { const A = window.AudioContext; window.__acs = []; window.AudioContext = class extends A { constructor(...a) { super(...a); window.__acs.push(this); } }; const s = AudioBufferSourceNode.prototype.start; window.__notes = 0; AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.__notes++; return s.apply(this, a); }; };
 const heard = (p) => sky(p, () => ({ contexts: window.__acs.length, state: window.__acs.at(-1)?.state, notes: window.__notes, pressed: document.querySelector('[data-sound]')?.getAttribute('aria-pressed') }));
 const audio = (p, state) => p.waitForFunction((s) => window.__acs.at(-1)?.state === s, state, { timeout: 5000 }).catch(async () => { throw new Error(`звук ${JSON.stringify(await heard(p))}, ждали ${state}`); });
 const hide = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
@@ -552,13 +552,9 @@ const tests = {
     ok(c.contexts === 1 && c.pressed === 'true', `после включения: ${JSON.stringify(c)}`);
     // Скрытая вкладка молчит, потом звук возвращается.
     await hide(p, true); await audio(p, 'suspended'); await hide(p, false); await audio(p, 'running');
-    // Наигрыш начинается сам, а после выключения новых нот нет.
-    await p.waitForFunction(() => window.__tune > 4, null, { timeout: 6000 }).catch(() => { throw new Error('наигрыш молчит'); });
     await btn.click(); ok((await heard(p)).pressed === 'false', 'не выключился'); await audio(p, 'suspended');
     await hide(p, true); await hide(p, false); await p.waitForTimeout(200);
     ok((await heard(p)).state === 'suspended', 'выключенный звук вернулся вместе с вкладкой');
-    const played = await sky(p, () => window.__tune); await p.waitForTimeout(4500);
-    ok(await sky(p, () => window.__tune) === played, 'выключенный наигрыш продолжается');
     // Быстрые нажатия: остаётся последнее.
     for (let i = 0; i < 5; i++) await btn.click();
     await p.waitForTimeout(1500);
@@ -580,18 +576,48 @@ const tests = {
     ok(c.contexts === 1 && c.pressed === 'false', `включился сам: ${JSON.stringify(c)}`);
     return p;
   },
-  'звук: по ноте на имя': async () => {
+  'звук: мелодии нет, имена проступают молча': async () => {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { init: spy });
-    await p.waitForFunction(() => document.querySelectorAll('.name-big[data-on]').length === 3, null, { timeout: 9000 });
-    await p.getByRole('button', { name: 'Звук' }).click(); await audio(p, 'running'); await p.waitForTimeout(300);
-    ok((await heard(p)).notes === 0, 'имена уже на небе, а ноты звучат');
-    // Другая ночь: имена проступают заново.
+    await p.getByRole('button', { name: 'Звук' }).click(); await audio(p, 'running');
     await sky(p, () => { location.hash = location.hash.replace('08-15', '08-16'); });
-    await p.waitForFunction(() => window.__notes === 3, null, { timeout: 12000 }).catch(async () => { throw new Error(`нот ${(await heard(p)).notes}`); });
-    await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); await p.waitForTimeout(500);
-    for (let i = 0; i < 4; i++) await p.keyboard.press('Shift+ArrowLeft');
-    await p.waitForTimeout(900);
-    ok((await heard(p)).notes === 3, 'после поворота ноты повторились');
+    await p.waitForTimeout(800); await p.waitForFunction(() => document.querySelectorAll('.name-big[data-on]').length === 3, null, { timeout: 12000 });
+    await p.waitForTimeout(2500);
+    ok((await heard(p)).notes === 0, `лишних звуков ${(await heard(p)).notes}`);
+    return p;
+  },
+  'шапка: помещается на телефоне на всех языках, со звуком тоже': async () => {
+    const p = await open(`#d=2026-07-15T01:00&${Z}&v=north`, { still: true, mobile: true, viewport: { width: 360, height: 740 } });
+    await p.locator('[data-sound]').click();
+    for (const w of [320, 360, 390]) for (const l of ['ru', 'kk', 'en']) {
+      await p.setViewportSize({ width: w, height: 740 }); await p.locator(`.langs-pick [lang=${l}]`).click(); await p.waitForTimeout(150);
+      const bad = await sky(p, () => { const b = [...document.querySelectorAll('.brand, .langs-pick, .sound, .volume')].map((e) => e.getBoundingClientRect()); return b.some((r) => r.left < 0 || r.right > innerWidth) || b[0].right > b[1].left || b[1].right > b[2].left || document.documentElement.scrollWidth > innerWidth; });
+      ok(!bad, `${w} ${l}: шапка не помещается`);
+    }
+    // Знак поворачивается вместе с небом: шесть часов это четверть круга.
+    const mark = () => sky(p, () => +/rotate\((\S+)/.exec(document.querySelector('.mark g').getAttribute('transform'))[1]);
+    const a = await mark(); await sky(p, () => { location.hash = location.hash.replace('T01:00', 'T07:00'); });
+    await p.waitForFunction((a) => { const m = +/rotate\((\S+)/.exec(document.querySelector('.mark g').getAttribute('transform'))[1]; return Math.abs((((a - m) % 360) + 360) % 360 - 90.2) < 1; }, a, { timeout: 9000 }).catch(async () => { throw new Error(`знак ${a} и ${await mark()}`); });
+    return p;
+  },
+  'звук: ползунок громкости': async () => {
+    const at = `#d=2026-07-15T01:00&${Z}&v=north`, p = await open(at, { init: spy, still: true });
+    const range = p.getByRole('slider', { name: 'Громкость' }), btn = p.getByRole('button', { name: 'Звук' });
+    ok(await range.count() === 0, 'ползунок виден без звука');
+    await btn.click(); await audio(p, 'running');
+    const level = (want, what) => p.waitForFunction((w) => Math.abs((window.__levels?.()[3] ?? -1) - w) < 0.02, want, { timeout: 6000 }).catch(async () => { throw new Error(`${what}: ${await sky(p, () => window.__levels?.())}, ждали ${want}`); });
+    await level(1.5 * 0.49, 'обычная');
+    // Тянем мышью: ползунок едет, небо стоит.
+    const b = await range.boundingBox(), utc = await sky(p, () => window.__sky.utc), y = b.y + b.height / 2;
+    await p.mouse.move(b.x + 9 + (b.width - 18) * 0.7, y); await p.mouse.down(); await p.mouse.move(b.x + 9 + (b.width - 18) * 0.3, y, { steps: 5 }); await p.mouse.up();
+    const v = +await range.inputValue(); ok(Math.abs(v - 30) <= 5, `после мыши ${v}`); await level(1.5 * (v / 100) ** 2, 'тише');
+    await range.press('ArrowLeft'); ok(+await range.inputValue() === v - 5, 'стрелка');
+    ok(await sky(p, () => window.__sky.utc) === utc, 'небо сдвинулось вместе с ползунком');
+    await range.fill('0'); await level(0, 'ноль');
+    ok((await heard(p)).pressed === 'true', 'ноль выключил звук');
+    await btn.click(); ok(await range.count() === 0, 'ползунок остался без звука');
+    await btn.click(); await level(1.5 * 0.49, 'снова включён с нуля');
+    await range.fill('40'); ok(await sky(p, () => localStorage.getItem('volume')) === '0.4', 'громкость не запомнилась');
+    await p.reload(); await p.waitForFunction(() => window.__sky?.ready); await p.mouse.click(900, 300); await level(1.5 * 0.16, 'после перезагрузки');
     return p;
   },
   'звук: ночью ночь, днём день, без Солнца снова ночь': async () => {

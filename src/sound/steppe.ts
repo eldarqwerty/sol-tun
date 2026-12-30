@@ -1,18 +1,15 @@
 import { clamp, HOUR, mix, SIDEREAL, smooth } from '../astro/sky';
 import { engine } from '../gl/engine';
 import type { Frame } from '../gl/frame';
-import { named, useSky } from '../store/sky';
+import { useSky } from '../store/sky';
 import * as L from './levels';
-import { air, type Air } from './air';
+import { air, build, type Air } from './air';
 import { birds, blend, dayShare } from './season';
-import { build } from './synth';
-import { PHRASES, VERSES } from './tune';
+import { useSound } from './switch';
 
 /** Звук слушает небо, но сам кадров не просит. Возвращает «включить» и «выключить». */
 export function steppe(ac: AudioContext) {
   const g = build(ac);
-  /** Имена, чья нота в эту ночь уже прозвучала. */
-  const heard = new Set<string>();
   const set = new Map<AudioParam, number>();
   /** Плавно к новому уровню. Мелкие изменения пропускаем, чтобы не копить события. */
   const ease = (p: AudioParam, to: number, tau: number) => {
@@ -56,50 +53,26 @@ export function steppe(ac: AudioContext) {
   };
   const rest = () => { spin = 0; from = null; mixdown(); };
 
-  /* Наигрыш: фраза за фразой, между куплетами только степь. */
-  let turn = 0, verse = 0, line = 0, quiet = 0;
-  const play = () => {
-    clearTimeout(turn);
-    if (!on || document.hidden) return;
-    const wait = quiet - performance.now();
-    if (wait > 0) { turn = window.setTimeout(play, wait); return; }
-    const sec = g.phrase(PHRASES[VERSES[verse][line]]), last = ++line === VERSES[verse].length;
-    if (last) { line = 0; verse = (verse + 1) % VERSES.length; }
-    turn = window.setTimeout(play, (sec + (last ? L.TUNE_REST : 0)) * 1000);
-  };
-  const begin = () => { clearTimeout(turn); line = 0; turn = window.setTimeout(play, L.TUNE_WAIT * 1000); };
-
   const fade = (to: number, tau: number) => {
     clearTimeout(asleep);
     g.master.setTargetAtTime(to, ac.currentTime, tau);
   };
-  const wake = () => { void ac.resume().then(() => { if (on && !document.hidden) { fade(L.MASTER, L.FADE_IN); begin(); } }, () => {}); };
+  const wake = () => { void ac.resume().then(() => { if (on && !document.hidden) fade(L.loud(useSound.getState().volume), L.FADE_IN); }, () => {}); };
   const sleep = () => {
-    clearTimeout(turn);
     fade(0, L.FADE_OUT);
     asleep = window.setTimeout(() => { if (!on || document.hidden) void ac.suspend(); }, L.SILENT_AFTER * 1000);
   };
 
   // Для проверок в браузере, как и __sky.
-  (window as unknown as { __levels: () => number[] }).__levels = () => [g.night.value, g.day.value, g.birds.value];
+  (window as unknown as { __levels: () => number[] }).__levels = () => [g.night.value, g.day.value, g.birds.value, g.master.value];
 
   engine.onFrame((f) => { if (on) listen(f); });
-  named.add((id) => {
-    if (!L.NOTES[id] || heard.has(id)) return;
-    heard.add(id);
-    if (on && !document.hidden) { g.pluck(L.NOTES[id]); quiet = performance.now() + L.TUNE_GIVE_WAY * 1000; }
-  });
-  useSky.subscribe((s, was) => {
-    // Новая ночь: имена проступят заново, и ноты вместе с ними.
-    if (s.reveal < was.reveal) { heard.clear(); g.mute(); }
-  });
+  useSound.subscribe((s, was) => { if (on && !document.hidden && s.volume !== was.volume) fade(L.loud(s.volume), L.SLIDE); });
   document.addEventListener('visibilitychange', () => { if (on) { if (document.hidden) sleep(); else wake(); } });
 
   return {
     on() {
       on = true;
-      // Имена, которые уже на небе, не звучат: они проступили раньше.
-      for (const e of document.querySelectorAll<HTMLElement>('[data-name][data-on]')) heard.add(e.dataset.name!);
       frame = engine.frame;
       rest();
       // Вкладку могли спрятать, пока звук загружался: контекст уже идёт, усыпляем его.
