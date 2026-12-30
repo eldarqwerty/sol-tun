@@ -10,7 +10,7 @@ describe('снег и ёлка', () => {
     }
   });
   it('в Сиднее и на экваторе снега нет, на юге Чили он в июле', () => {
-    for (let m = 1; m <= 12; m++) { expect(snowCover(at(m, 15), 0)).toBe(0); expect(snowCover(at(m, 15), 25)).toBe(0); }
+    for (let m = 1; m <= 12; m++) { expect(snowCover(at(m, 15), 0)).toBe(0); expect(snowCover(at(m, 15), -33.87)).toBe(0); }
     expect(snowCover(at(1, 1), -53)).toBe(0);
     expect(snowCover(at(7, 20), -53)).toBeGreaterThan(0.95);
   });

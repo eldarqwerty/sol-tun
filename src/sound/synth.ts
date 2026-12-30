@@ -1,40 +1,12 @@
-import { CRICKETS_FAR, NOTE_GAP, STRING, STRING_SOFT, TUNE, TUNE_BEAT, TUNE_DRONE, WIND_BREATH } from './levels';
+import { BIRDS_ON, NOTE_GAP, STRING, STRING_SOFT, TUNE, TUNE_BEAT, TUNE_DRONE } from './levels';
 import { DRONE, hz, type Phrase } from './tune';
 
 /*
- * Ветер, сверчки и струна без единого звукового файла.
- * Основа взята из моего проекта kiiz-uy: функции pluck и soundscape.
+ * Струна домбры без звукового файла и место для записей ночи и дня.
+ * Основа струны взята из моего проекта kiiz-uy: функция pluck.
  */
 
 const noise = () => Math.random() * 2 - 1;
-
-/** Петля, у которой конец перетекает в начало без щелчка. */
-function loop(ac: BaseAudioContext, sec: number, fill: (d: Float32Array, rate: number) => void) {
-  const sr = ac.sampleRate, n = Math.floor(sr * sec), x = Math.floor(sr * 0.25);
-  const b = ac.createBuffer(1, n, sr), d = b.getChannelData(0), q = new Float32Array(n + x);
-  fill(q, sr);
-  for (let i = 0; i < n; i++) d[i] = i < x ? q[i] * Math.sqrt(i / x) + q[n + i] * Math.sqrt(1 - i / x) : q[i];
-  return b;
-}
-/** Розовый шум: из него ветер. */
-const pink = (ac: BaseAudioContext) => loop(ac, 7, (q) => {
-  let a = 0, b = 0, c = 0;
-  for (let i = 0; i < q.length; i++) {
-    const w = noise();
-    a = 0.99765 * a + w * 0.099; b = 0.963 * b + w * 0.2965; c = 0.57 * c + w * 1.0527;
-    q[i] = (a + b + c + w * 0.1848) * 0.16;
-  }
-});
-/** Три сверчка: высота голоса, трелей в секунду, сдвиг, сила. */
-const SINGERS = [[4350, 2.1, 0, 0.5], [4720, 1.63, 0.31, 0.3], [3980, 2.6, 0.6, 0.22]];
-const chirps = (ac: BaseAudioContext) => loop(ac, 6, (q, sr) => {
-  for (const [f, rate, off, v] of SINGERS) for (let i = 0; i < q.length; i++) {
-    const t = i / sr, u = (t * rate + off) % 1;
-    if (u >= 0.42) continue;
-    const p = ((u / 0.42) * 4) % 1;
-    q[i] += v * Math.sin(2 * Math.PI * f * t) * Math.sin(Math.PI * p) ** 2 * Math.sin((Math.PI * u) / 0.42);
-  }
-});
 
 /** Струна по Карплусу и Стронгу: шум бегает по кольцу и на каждом круге теряет верх. */
 const RING = 3.2, SHORT = 2.4;
@@ -65,36 +37,15 @@ export function build(ac: BaseAudioContext) {
   limit.threshold.value = -14; limit.ratio.value = 6;
   master.connect(limit).connect(ac.destination);
 
-  const layer = (buffer: AudioBuffer, ...chain: AudioNode[]) => {
-    const s = ac.createBufferSource(), g = ac.createGain();
-    s.buffer = buffer; s.loop = true;
-    g.gain.value = 0;
-    [...chain, g].reduce((a, b) => a.connect(b), s as AudioNode).connect(master);
-    s.start(0, Math.random() * 5);
-    return g.gain;
-  };
   const filter = (type: BiquadFilterType, frequency: number, Q: number) => {
     const f = ac.createBiquadFilter();
     f.type = type; f.frequency.value = frequency; f.Q.value = Q;
     return f;
   };
-  /** Медленное дыхание: три волны с несовпадающими периодами, поэтому повтора не слышно. */
-  const breath = (tone: AudioParam, spread: number) => {
-    const g = ac.createGain();
-    for (const [hz, part] of [[0.043, 0.45], [0.071, 0.3], [0.17, 0.25]]) {
-      const o = ac.createOscillator(), loud = ac.createGain(), high = ac.createGain();
-      o.frequency.value = hz * (0.9 + Math.random() * 0.2);
-      loud.gain.value = WIND_BREATH * part; high.gain.value = spread * part;
-      o.connect(loud).connect(g.gain); o.connect(high).connect(tone);
-      o.start();
-    }
-    return g;
-  };
-
-  const air = pink(ac), low = filter('lowpass', 380, 0.7), grass = filter('bandpass', 640, 1.1);
-  const hum = layer(air, low, breath(low.frequency, 130)), rustle = layer(air, grass, breath(grass.frequency, 210));
-  const far = filter('lowpass', CRICKETS_FAR, 0.5);
-  const night = layer(chirps(ac), filter('highpass', 2500, 0.7), far);
+  const night = ac.createGain(), day = ac.createGain(), birds = filter('lowpass', BIRDS_ON, 0.5);
+  night.gain.value = day.gain.value = 0;
+  night.connect(master);
+  birds.connect(day).connect(master);
 
   const strings = new Map<string, AudioBuffer>();
   let last: { gain: AudioParam; source: AudioBufferSourceNode; at: number } | null = null;
@@ -120,7 +71,9 @@ export function build(ac: BaseAudioContext) {
     last.source.stop(Math.max(at, last.at) + 1.2);
   };
   return {
-    master: master.gain, hum, rustle, night, near: far.frequency,
+    master: master.gain, night: night.gain, day: day.gain, birds: birds.frequency,
+    /** Сюда подключаются записи. */
+    into: { night, day: birds },
     pluck(f: number) {
       const at = Math.max(ac.currentTime + 0.02, last ? last.at + NOTE_GAP : 0);
       damp(at);

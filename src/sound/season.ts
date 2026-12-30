@@ -1,17 +1,8 @@
-import { mix, smooth } from '../astro/sky';
+import { smooth } from '../astro/sky';
 
-const DAY = 86400000;
-/** Самое тёплое время на севере: около 20 июля. На юге это январь. */
-const PEAK = 201;
-
-/** Какой сейчас сезон для сверчков: 0 молчат, 1 разгар. Широта решает, сколько длится тепло. */
-export function warmth(utc: number, lat: number): number {
-  const d = (utc - Date.UTC(new Date(utc).getUTCFullYear(), 0, 1)) / DAY + 1;
-  const heat = Math.cos(((d - PEAK) / 365.25) * 2 * Math.PI) * (lat < 0 ? -1 : 1), a = Math.abs(lat);
-  // До 20° тепло весь год, на 48° с середины мая по конец сентября, за 62° сверчков нет.
-  const from = a < 20 ? -1.4 : a < 45 ? mix(-1.4, 0.25, (a - 20) / 25) : mix(0.25, 1, Math.min(1, (a - 45) / 17));
-  return smooth(from, from + 0.35, heat);
-}
-
-/** Насколько слышны сверчки, 0..1. Днём их нет, начинают они в сумерках. */
-export const crickets = (utc: number, lat: number, sunAlt: number) => warmth(utc, lat) * (1 - smooth(-8, -2, sunAlt));
+/** Сколько на слух дня, 0..1. Высота Солнца та, по которой красят небо: «Убрать Солнце» включает ночь. */
+export const dayShare = (colorAlt: number) => smooth(-9, 1, colorAlt);
+/** Ночь и день звучат вместе одинаково громко на любой середине перехода: сумма квадратов равна единице. */
+export const blend = (day: number) => ({ day: Math.sin((day * Math.PI) / 2), night: Math.cos((day * Math.PI) / 2) });
+/** Птицы и кузнечики: под снегом их нет, остаётся ветер. */
+export const birds = (snow: number) => 1 - snow;

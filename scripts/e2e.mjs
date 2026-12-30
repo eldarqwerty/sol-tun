@@ -593,6 +593,26 @@ const tests = {
     ok((await heard(p)).notes === 3, 'после поворота ноты повторились');
     return p;
   },
+  'звук: ночью ночь, днём день, без Солнца снова ночь': async () => {
+    // Запоминаем громкости: ночь подключена к выходу прямо, день через срез.
+    const p = await open(`#d=2026-07-15T01:00&${Z}&v=north`, { init: () => { const s = AudioBufferSourceNode.prototype.start; window.__laps = []; AudioBufferSourceNode.prototype.start = function (...a) { if (this.loop) window.__laps.push(this); return s.apply(this, a); }; } });
+    const files = () => sky(p, () => performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.endsWith('.mp3')).map((n) => /(night|day)/.exec(n)[1]).join());
+    ok(await files() === '', 'записи загрузились до нажатия');
+    await p.getByRole('button', { name: 'Звук' }).click();
+    await p.waitForFunction(() => window.__laps.length === 1, null, { timeout: 9000 }).catch(() => { throw new Error('ночь не зазвучала'); });
+    ok(await files() === 'night', `ночью загружено: ${await files()}`);
+    // На стыке петли волна та же самая: щелчка нет.
+    const seam = await sky(p, () => { const s = window.__laps[0], d = s.buffer.getChannelData(0), r = s.buffer.sampleRate, a = Math.round(s.loopStart * r), n = Math.round((s.loopEnd - s.loopStart) * r); let e = 0, q = 0; for (let i = -2000; i < 2000; i++) { e += (d[a + i] - d[a + n + i]) ** 2; q += d[a + i] ** 2; } return [Math.sqrt(e / q), s.loopEnd - s.loopStart]; });
+    ok(seam[0] < 0.2 && seam[1] === 90, `стык петли: ${seam}`);
+    await sky(p, `location.hash = '#d=2026-07-15T13:00&${Z}&v=north'`);
+    await p.waitForFunction(() => window.__laps.length === 2, null, { timeout: 12000 }).catch(() => { throw new Error('день не зазвучал'); });
+    ok(await files() === 'night,day', `днём загружено: ${await files()}`);
+    const level = () => sky(p, () => window.__levels());
+    await p.waitForTimeout(2500); let [n, d] = await level(); ok(d > 0.4 && n < 0.03, `днём: ночь ${n}, день ${d}`);
+    await p.getByRole('button', { name: 'Убрать Солнце' }).click(); await p.waitForTimeout(6000);
+    [n, d] = await level(); ok(n > 0.35 && d < 0.05, `без Солнца: ночь ${n}, день ${d}`);
+    return p;
+  },
   'звук: без Web Audio кнопки нет': async () => {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { init: () => { delete window.AudioContext; delete window.webkitAudioContext; } });
     ok(await p.locator('[data-sound]').count() === 0, 'кнопка есть');

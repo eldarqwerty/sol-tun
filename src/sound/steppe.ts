@@ -3,7 +3,8 @@ import { engine } from '../gl/engine';
 import type { Frame } from '../gl/frame';
 import { named, useSky } from '../store/sky';
 import * as L from './levels';
-import { crickets } from './season';
+import { air, type Air } from './air';
+import { birds, blend, dayShare } from './season';
 import { build } from './synth';
 import { PHRASES, VERSES } from './tune';
 
@@ -23,14 +24,23 @@ export function steppe(ac: AudioContext) {
 
   let on = false, frame: Frame | null = null, from: { utc: number; t: number } | null = null, spin = 0, next = 0, asleep = 0;
 
+  /** Запись грузим, когда её впервые должно быть слышно: ночью дневная не нужна. */
+  const asked = new Set<Air>();
+  const load = (kind: Air, share: number) => {
+    if (!on || share < 0.01 || asked.has(kind)) return;
+    asked.add(kind);
+    // Не загрузилось: попробуем снова, когда небо сдвинется, но не раньше чем через пять секунд.
+    air(ac, kind, g.into[kind]).catch(() => { window.setTimeout(() => asked.delete(kind), 5000); });
+  };
   const mixdown = () => {
     if (!frame) return;
-    const lying = useSky.getState().view === 'zenith';
-    const wind = (lying ? L.LIE_WIND : 1) * mix(1, L.WIND_SPIN, spin);
-    ease(g.hum, L.WIND_HUM * wind, L.DRIFT);
-    ease(g.rustle, L.WIND_GRASS * wind, L.DRIFT);
-    ease(g.night, L.CRICKETS * crickets(frame.utc, frame.lat, frame.sunAlt) * (lying ? L.LIE_CRICKETS : 1), L.DRIFT);
-    ease(g.near, lying ? L.CRICKETS_NEAR : L.CRICKETS_FAR, L.DRIFT);
+    // Пока страница открывается, небо красится сумерками. Высота Солнца не даёт принять их за день.
+    const share = blend(dayShare(Math.min(frame.colorAlt, frame.sunAlt)));
+    const loud = (useSky.getState().view === 'zenith' ? L.LIE : 1) * mix(1, L.SPIN_LOUD, spin);
+    load('night', share.night); load('day', share.day);
+    ease(g.night, L.NIGHT * share.night * loud, L.DRIFT);
+    ease(g.day, L.DAY * share.day * loud, L.DRIFT);
+    ease(g.birds, L.BIRDS_OFF * (L.BIRDS_ON / L.BIRDS_OFF) ** birds(frame.snow), L.DRIFT);
   };
   /** Не чаще десяти раз в секунду. Через четверть секунды после последнего кадра небо считаем стоящим. */
   const listen = (f: Frame) => {
@@ -46,7 +56,7 @@ export function steppe(ac: AudioContext) {
   };
   const rest = () => { spin = 0; from = null; mixdown(); };
 
-  /* Наигрыш: фраза за фразой, между куплетами только ветер. */
+  /* Наигрыш: фраза за фразой, между куплетами только степь. */
   let turn = 0, verse = 0, line = 0, quiet = 0;
   const play = () => {
     clearTimeout(turn);
@@ -69,6 +79,9 @@ export function steppe(ac: AudioContext) {
     fade(0, L.FADE_OUT);
     asleep = window.setTimeout(() => { if (!on || document.hidden) void ac.suspend(); }, L.SILENT_AFTER * 1000);
   };
+
+  // Для проверок в браузере, как и __sky.
+  (window as unknown as { __levels: () => number[] }).__levels = () => [g.night.value, g.day.value, g.birds.value];
 
   engine.onFrame((f) => { if (on) listen(f); });
   named.add((id) => {
