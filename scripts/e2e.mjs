@@ -24,6 +24,7 @@ const near = (a, c, e, text) => ok(Math.abs(a - c) <= e, `${text}: ${a}, жда�
 async function open(hash = '', o = {}) {
   const c = await b.newContext({ locale: o.locale ?? 'ru-RU', reducedMotion: o.still ? 'reduce' : 'no-preference', viewport: o.size ? { width: o.size[0], height: o.size[1] } : o.phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: !!o.phone, isMobile: !!o.phone });
   if (!o.draw) await c.addInitScript(() => { const t = setInterval(() => { const e = window.__sky; if (e?.w) { clearInterval(t); e.renderer.draw = () => { window.__draws = (window.__draws ?? 0) + 1; }; } }, 5); });
+  if (o.init) await c.addInitScript(o.init);
   const p = await c.newPage(), errors = [];
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   p.on('pageerror', (e) => errors.push(e.message));
@@ -53,6 +54,11 @@ const clashes = (p) => sky(p, () => {
   if (document.documentElement.scrollWidth > innerWidth) out.push(`ширина ${document.documentElement.scrollWidth}`);
   return out;
 });
+/** Считаем звуковые контексты и запоминаем последний. */
+const spy = () => { const A = window.AudioContext; window.__acs = []; window.AudioContext = class extends A { constructor(...a) { super(...a); window.__acs.push(this); } }; const s = AudioBufferSourceNode.prototype.start; window.__notes = 0; AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.__notes++; return s.apply(this, a); }; };
+const heard = (p) => sky(p, () => ({ contexts: window.__acs.length, state: window.__acs.at(-1)?.state, notes: window.__notes, pressed: document.querySelector('[data-sound]')?.getAttribute('aria-pressed') }));
+const audio = (p, state) => p.waitForFunction((s) => window.__acs.at(-1)?.state === s, state, { timeout: 5000 }).catch(async () => { throw new Error(`звук ${JSON.stringify(await heard(p))}, ждали ${state}`); });
+const hide = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
 const all = (p) => p.locator('#facts').evaluate((e) => [...e.querySelectorAll('p, h2, label')].map((x) => x.textContent).join(' '));
 
 const tests = {
@@ -131,8 +137,8 @@ const tests = {
     await p.waitForTimeout(400);
     ok(p.url().endsWith('&az=180'), p.url());
     // Лечь и встать: снова юг.
-    await p.getByRole('button', { name: 'Лечь на траву' }).click(); await p.waitForTimeout(1950);
-    ok(await sky(p, () => window.__sky.frame.proj.F[2] > 0.999 && !document.querySelector('.sides').checkVisibility({ visibilityProperty: true })), 'не легли');
+    await p.getByRole('button', { name: 'Лечь на траву' }).click();
+    await p.waitForFunction(() => window.__sky.frame.proj.F[2] > 0.999 && !document.querySelector('.sides').checkVisibility({ visibilityProperty: true }), null, { timeout: 6000 }).catch(() => { throw new Error('не легли'); });
     await p.getByRole('button', { name: 'Встать' }).click(); await faces(p, 180);
     await p.getByRole('button', { name: 'Повернуться на север' }).click(); await faces(p, 0);
     await p.waitForTimeout(400);
@@ -451,6 +457,73 @@ const tests = {
     ok(await p.locator('.panel').count() === 0, 'Escape не закрыл');
     await p.waitForTimeout(500);
     ok((await text(p, '#sky-summary')).includes('Небо, Жезказган, 15 августа 1996'), 'нет текста для диктора');
+    return p;
+  },
+  'звук: молчит, пока не попросили': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { init: spy });
+    await p.mouse.move(800, 300); await p.mouse.down(); await p.mouse.move(860, 340, { steps: 5 }); await p.mouse.up();
+    await p.getByRole('button', { name: 'Лечь на траву' }).click(); await p.keyboard.press('ArrowRight');
+    await p.waitForTimeout(400);
+    const a = await heard(p);
+    ok(a.contexts === 0 && a.pressed === 'false', `до включения: ${JSON.stringify(a)}`);
+    ok(await sky(p, () => !performance.getEntriesByType('resource').some((r) => r.name.includes('steppe'))), 'звук загрузился заранее');
+    const btn = p.getByRole('button', { name: 'Звук' });
+    await btn.click(); await audio(p, 'running');
+    const c = await heard(p);
+    ok(c.contexts === 1 && c.pressed === 'true', `после включения: ${JSON.stringify(c)}`);
+    // Скрытая вкладка молчит, потом звук возвращается.
+    await hide(p, true); await audio(p, 'suspended'); await hide(p, false); await audio(p, 'running');
+    await btn.click(); ok((await heard(p)).pressed === 'false', 'не выключился'); await audio(p, 'suspended');
+    await hide(p, true); await hide(p, false); await p.waitForTimeout(200);
+    ok((await heard(p)).state === 'suspended', 'выключенный звук вернулся вместе с вкладкой');
+    // Быстрые нажатия: остаётся последнее.
+    for (let i = 0; i < 5; i++) await btn.click();
+    await p.waitForTimeout(1500);
+    const d = await heard(p);
+    ok(d.contexts === 1 && d.pressed === 'true' && d.state === 'running', `после пяти нажатий: ${JSON.stringify(d)}`);
+    return p;
+  },
+  'звук: помнит выбор, но ждёт человека': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { init: [spy, () => localStorage.setItem('sound', '1')].map((f) => `(${f})();`).join('') });
+    await p.waitForTimeout(800);
+    const a = await heard(p);
+    ok(a.contexts === 0 && a.pressed === 'false', `до действия: ${JSON.stringify(a)}`);
+    await p.mouse.click(900, 300); await audio(p, 'running');
+    await p.waitForFunction(() => document.querySelector('[data-sound]').getAttribute('aria-pressed') === 'true');
+    await p.getByRole('button', { name: 'Звук' }).click();
+    ok(await sky(p, () => localStorage.getItem('sound')) === '0', 'выключение не запомнилось');
+    await p.mouse.click(900, 320); await p.waitForTimeout(200);
+    const c = await heard(p);
+    ok(c.contexts === 1 && c.pressed === 'false', `включился сам: ${JSON.stringify(c)}`);
+    return p;
+  },
+  'звук: по ноте на имя': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { init: spy });
+    await p.waitForFunction(() => document.querySelectorAll('.name-big[data-on]').length === 3, null, { timeout: 9000 });
+    await p.getByRole('button', { name: 'Звук' }).click(); await audio(p, 'running'); await p.waitForTimeout(300);
+    ok((await heard(p)).notes === 0, 'имена уже на небе, а ноты звучат');
+    // Другая ночь: имена проступают заново.
+    await sky(p, () => { location.hash = location.hash.replace('08-15', '08-16'); });
+    await p.waitForFunction(() => window.__notes === 3, null, { timeout: 12000 }).catch(async () => { throw new Error(`нот ${(await heard(p)).notes}`); });
+    await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); await p.waitForTimeout(500);
+    for (let i = 0; i < 4; i++) await p.keyboard.press('Shift+ArrowLeft');
+    await p.waitForTimeout(900);
+    ok((await heard(p)).notes === 3, 'после поворота ноты повторились');
+    return p;
+  },
+  'звук: без Web Audio кнопки нет': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { init: () => { delete window.AudioContext; delete window.webkitAudioContext; } });
+    ok(await p.locator('[data-sound]').count() === 0, 'кнопка есть');
+    ok(await sky(p, () => window.__sky.ready), 'небо не готово');
+    return p;
+  },
+  'звук: лишних кадров нет': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { still: true, init: spy });
+    await p.getByRole('button', { name: 'Звук' }).click(); await audio(p, 'running');
+    await p.waitForTimeout(3500);
+    const a = await sky(p, () => window.__draws); await p.waitForTimeout(1200);
+    const d = await sky(p, () => window.__draws) - a;
+    ok(d === 0, `лишних кадров ${d}`);
     return p;
   },
   'языки': async () => {

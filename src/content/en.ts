@@ -14,6 +14,7 @@ export const en: Content = {
   description: 'Enter a date, a time and a city. See the real starry sky over that place at that minute, turn it by hand and save it as a poster.',
   langName: 'Eng',
   langLabel: 'Language',
+  sound: 'Sound',
   sentence: { pre: 'The sky on', line: (city) => ['at ', 'TIME', city ? ', over ' : ', over the point ', 'CITY'] },
   /** Первый экран и то, что проступает после него. */
   ask: { question: 'What was the sky like the night you were born?', pick: 'Choose a date', today: 'See tonight’s sky', star: 'Find your star' },

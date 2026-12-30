@@ -1,0 +1,81 @@
+import { clamp, HOUR, mix, SIDEREAL, smooth } from '../astro/sky';
+import { engine } from '../gl/engine';
+import type { Frame } from '../gl/frame';
+import { named, useSky } from '../store/sky';
+import * as L from './levels';
+import { crickets } from './season';
+import { build } from './synth';
+
+/** Звук слушает небо, но сам кадров не просит. Возвращает «включить» и «выключить». */
+export function steppe(ac: AudioContext) {
+  const g = build(ac);
+  /** Имена, чья нота в эту ночь уже прозвучала. */
+  const heard = new Set<string>();
+  const set = new Map<AudioParam, number>();
+  /** Плавно к новому уровню. Мелкие изменения пропускаем, чтобы не копить события. */
+  const ease = (p: AudioParam, to: number, tau: number) => {
+    const was = set.get(p);
+    if (was !== undefined && Math.abs(to - was) <= Math.max(was, to) * 0.02) return;
+    set.set(p, to);
+    p.setTargetAtTime(to, ac.currentTime, tau);
+  };
+
+  let on = false, frame: Frame | null = null, from: { utc: number; t: number } | null = null, spin = 0, next = 0, asleep = 0;
+
+  const mixdown = () => {
+    if (!frame) return;
+    const lying = useSky.getState().view === 'zenith';
+    const wind = (lying ? L.LIE_WIND : 1) * mix(1, L.WIND_SPIN, spin);
+    ease(g.hum, L.WIND_HUM * wind, L.DRIFT);
+    ease(g.rustle, L.WIND_GRASS * wind, L.DRIFT);
+    ease(g.night, L.CRICKETS * crickets(frame.utc, frame.lat, frame.sunAlt) * (lying ? L.LIE_CRICKETS : 1), L.DRIFT);
+    ease(g.near, lying ? L.CRICKETS_NEAR : L.CRICKETS_FAR, L.DRIFT);
+  };
+  /** Не чаще десяти раз в секунду. Через четверть секунды после последнего кадра небо считаем стоящим. */
+  const listen = (f: Frame) => {
+    frame = f;
+    const t = performance.now(), dt = t - (from?.t ?? t);
+    if (from && dt < 100) { clearTimeout(next); next = window.setTimeout(rest, 250); return; }
+    // Прыжок к другой ночи скоростью не считаем.
+    const speed = from && dt < 400 ? (Math.abs(f.utc - from.utc) / HOUR) * SIDEREAL / (dt / 1000) : 0;
+    spin = speed > 2000 ? 0 : clamp(smooth(L.SPIN_FROM, L.SPIN_FULL, speed), 0, 1);
+    from = { utc: f.utc, t };
+    clearTimeout(next); next = window.setTimeout(rest, 250);
+    mixdown();
+  };
+  const rest = () => { spin = 0; from = null; mixdown(); };
+
+  const fade = (to: number, tau: number) => {
+    clearTimeout(asleep);
+    g.master.setTargetAtTime(to, ac.currentTime, tau);
+  };
+  const wake = () => { void ac.resume().then(() => { if (on && !document.hidden) fade(L.MASTER, L.FADE_IN); }, () => {}); };
+  const sleep = () => {
+    fade(0, L.FADE_OUT);
+    asleep = window.setTimeout(() => { if (!on || document.hidden) void ac.suspend(); }, L.SILENT_AFTER * 1000);
+  };
+
+  engine.onFrame((f) => { if (on) listen(f); });
+  named.add((id) => {
+    if (!L.NOTES[id] || heard.has(id)) return;
+    heard.add(id);
+    if (on && !document.hidden) g.pluck(L.NOTES[id]);
+  });
+  useSky.subscribe((s, was) => {
+    // Новая ночь: имена проступят заново, и ноты вместе с ними.
+    if (s.reveal < was.reveal) { heard.clear(); g.mute(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (on) { if (document.hidden) sleep(); else wake(); } });
+
+  return {
+    on() {
+      on = true;
+      // Имена, которые уже на небе, не звучат: они проступили раньше.
+      for (const e of document.querySelectorAll<HTMLElement>('[data-name][data-on]')) heard.add(e.dataset.name!);
+      frame = engine.frame;
+      rest();
+      if (!document.hidden) wake();
+    },
+    off() { on = false; sleep(); },
+  };
+}

@@ -5,7 +5,7 @@ import { figVec, HORSE_BOWL, ROBBERS_LINE, ROPE, SKY_NAMES } from '../content/ka
 import { number } from '../content';
 import { engine } from '../gl/engine';
 import type { Frame } from '../gl/frame';
-import { useSky, useT } from '../store/sky';
+import { named, useSky, useT } from '../store/sky';
 import { useHover } from './hover';
 import { sideBoxes } from './Sides';
 
@@ -102,7 +102,7 @@ export function Labels() {
           && !engine.spinning && Math.abs(f.blur) < 26 && !(n.big && n.id !== 'pole' && f.lat < 0) && !(m === 'chase' && (!n.big || (!fits && n.id !== 'pole')));
         if (ok) ok = !boxes.some((b) => hit(b, box)) && !busy.some((b) => hit(b, box));
         if (ok) { boxes.push(box); count++; }
-        if (ok !== shown[i]) { shown[i] = ok; els[i].toggleAttribute('data-on', ok); }
+        if (ok !== shown[i]) { shown[i] = ok; els[i].toggleAttribute('data-on', ok); if (ok) named.forEach((say) => say(n.id)); }
         if (ok || shown[i] || els[i].style.opacity !== '0') els[i].style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
       });
     });

@@ -4,6 +4,7 @@ import { altitude, apply } from '../astro/sky';
 import { utcToLocal } from '../astro/time';
 import { clock, dateWords, LANGS, CONTENT } from '../content';
 import { engine } from '../gl/engine';
+import { toggleSound, useSound } from '../sound/switch';
 import { homeView, placeName, readHash, useSky, useT } from '../store/sky';
 import { Controls } from './Controls';
 import { Figures } from './Figures';
@@ -21,6 +22,7 @@ const About = lazy(() => import('./About').then((m) => ({ default: m.About })));
 export function App() {
   const t = useT();
   const { lang, setLang, mode, set, panel, daylight, sunRemoved, ask } = useSky();
+  const sound = useSound();
   const [facts, setFacts] = useState(false);
   const jump = useRef<'' | 'title' | 'star'>('');
 
@@ -96,8 +98,11 @@ export function App() {
         <div className="ui" inert={mode === 'poster' || mode === 'about'}>
           <header className="top" data-solid="">
             <a className="brand" href={import.meta.env.BASE_URL} lang="kk">Сол түн</a>
-            <div className="langs" role="group" aria-label={t.langLabel}>
-              {LANGS.map((l) => <button key={l} type="button" className="lang" lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{CONTENT[l].langName}</button>)}
+            <div className="langs">
+              <div className="langs-pick" role="group" aria-label={t.langLabel}>
+                {LANGS.map((l) => <button key={l} type="button" className="lang" lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{CONTENT[l].langName}</button>)}
+              </div>
+              {sound.can && <button type="button" className="lang sound" data-sound="" aria-pressed={sound.on} onClick={toggleSound}>{t.sound}</button>}
               <button type="button" className="lang about-link" onClick={() => set({ mode: 'about' })}>{t.about.link}</button>
             </div>
           </header>

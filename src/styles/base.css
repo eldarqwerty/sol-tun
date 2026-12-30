@@ -65,9 +65,14 @@ main[data-open] :is(.labels, .figures) { opacity: 0 !important; }
 
 .top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: calc(16px + env(safe-area-inset-top)) var(--pad) 0; }
 .brand { font-size: 24px; font-weight: 500; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
-.langs { display: flex; gap: 4px; margin-right: -10px; }
+.langs, .langs-pick { display: flex; gap: 4px; }
+.langs { margin-right: -10px; }
 .lang { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 17px; color: var(--soft); transition: color var(--fast) ease; }
-.lang[aria-pressed=true] { color: var(--star); font-weight: 600; }
+.lang[aria-pressed=true] { color: var(--star); }
+.langs-pick .lang[aria-pressed=true] { font-weight: 600; }
+/* Звук включён: слово подчёркнуто, как выбранные дата и город. */
+.sound { text-decoration: underline 1.5px transparent; text-underline-offset: 6px; transition: color var(--fast) ease, text-decoration-color var(--fast) ease; }
+.sound[aria-pressed=true] { text-decoration-color: var(--robbers); }
 
 .form { position: absolute; left: var(--pad); top: clamp(72px, 10.5vh, 108px); width: fit-content; max-width: min(1100px, calc(100vw - 2 * var(--pad))); }
 .sentence { font-weight: 300; line-height: 1; transform-origin: 0 0; transition: transform 900ms var(--ease); }
