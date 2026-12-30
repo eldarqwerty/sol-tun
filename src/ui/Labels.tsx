@@ -7,6 +7,7 @@ import { engine } from '../gl/engine';
 import type { Frame } from '../gl/frame';
 import { useSky, useT } from '../store/sky';
 import { useHover } from './hover';
+import { sideBoxes } from './Sides';
 
 const MAX = 6;
 const FIGURES = [ROPE, HORSE_BOWL, ROBBERS_LINE].map((l) => l.map(figVec));
@@ -41,7 +42,7 @@ export function Labels() {
         busy = [...document.querySelectorAll('[data-solid]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => [r.left - 8, r.top - 8, r.right + 8, r.bottom + 8]);
       }
       const { reveal, mode: m } = useSky.getState();
-      const boxes: Box[] = f.proj.F[2] > 0.97 ? compassBoxes(f) : [];
+      const boxes: Box[] = f.proj.F[2] > 0.97 ? compassBoxes(f) : [...sideBoxes];
       let count = 0;
       // Точки на линиях фигур: сюда имена не кладём.
       const dots: [number, number, boolean][] = [];

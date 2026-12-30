@@ -22,6 +22,7 @@ a { color: inherit; }
 .grab { position: fixed; inset: 0 0 auto; height: 100svh; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .grab[data-grab] { cursor: grabbing; }
 :root[data-low] .grab { height: 42svh; }
+.grab[data-steppe] { cursor: ew-resize; }
 .figures { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 .figures path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 700ms var(--ease); }
 .figures path[data-on] { opacity: 1; }
@@ -40,6 +41,14 @@ a { color: inherit; }
 .compass { opacity: 0; transition: opacity var(--calm) var(--ease); }
 .compass[data-on] { opacity: 1; }
 .compass span { position: absolute; left: 0; top: 0; font-size: 17px; color: var(--soft); }
+/* Стороны света стоят на степи. */
+.sides { position: fixed; inset: 0; height: 100svh; padding: 0 var(--pad); overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--calm) var(--ease), visibility var(--calm); }
+.sides[data-on] { opacity: clamp(0, 1 - var(--lift) * 2.2, 1); visibility: visible; }
+:root[data-low] .sides { visibility: hidden; }
+.side { position: absolute; left: 0; top: 0; min-width: 44px; height: 44px; padding: 0 8px; font-size: 17px; line-height: 1.1; white-space: nowrap; color: var(--soft); pointer-events: auto; transition: color var(--fast) ease; }
+.side span { display: inline-block; }
+.side[aria-current] { color: var(--star); }
+.side:focus-visible { outline-offset: -5px; }
 .hover-tag { position: absolute; left: 0; top: 0; white-space: nowrap; display: grid; line-height: 1.25; font-size: 17px; text-shadow: 0 0 6px var(--steppe), 0 0 2px var(--steppe); }
 .hover-tag b { font-weight: 600; font-size: 20px; }
 
@@ -132,7 +141,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 .coords .note { grid-column: 1 / -1; }
 
 @media (hover: hover) and (pointer: fine) {
-  .act:hover, .lang:hover { color: var(--star); }
+  .act:hover, .lang:hover, .side:hover { color: var(--star); }
   .cta:hover { background: #f08370; }
   .link:hover { text-decoration-color: var(--star); }
   .word:hover { text-decoration-thickness: 3px; }

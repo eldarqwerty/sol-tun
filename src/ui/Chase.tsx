@@ -6,7 +6,7 @@ import { HOUR } from '../astro/sky';
 import { HORSE, RIDER } from '../content/drawings';
 import { HORSES, ROBBERS } from '../content/kazakhNames';
 import { engine } from '../gl/engine';
-import { homeView, useSky, useT } from '../store/sky';
+import { restoreView, useSky, useT } from '../store/sky';
 import { layout, matrix, pieces } from './chaseFigures';
 
 gsap.registerPlugin(MorphSVGPlugin);
@@ -34,8 +34,9 @@ export function Chase() {
 
   useEffect(() => {
     engine.paused.add('chase');
-    const { lat, lon } = shown.place, home = homeView(shown.place);
-    if (engine.view !== home || useSky.getState().daylight) { useSky.getState().setView(home); engine.setView(home); }
+    const { lat, lon } = shown.place, away = !engine.atHome;
+    // Погоня идёт вокруг кола. Куда человек смотрел до неё, помнит store.
+    if (away) engine.lookAt((w, h) => engine.gaze(engine.homeAz, 36, w, h));
     const dark = darkness(engine.utc, lat, lon);
     // В белые ночи темноты нет: небо гасим сами и берём ту же ночь по времени.
     const mid = shown.utc;
@@ -83,6 +84,7 @@ export function Chase() {
       off(); clearInterval(tick); removeEventListener('keydown', key); tl.kill();
       engine.paused.delete('chase');
       engine.setDark(false);
+      if (away) restoreView();
       engine.wake();
     };
   }, []);

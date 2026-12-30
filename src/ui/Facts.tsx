@@ -6,7 +6,7 @@ import { utcToLocal } from '../astro/time';
 import { clock } from '../content';
 import { engine } from '../gl/engine';
 import { PLANET_LOOK } from '../gl/frame';
-import { restoreView, tenseOf, useSky, useT } from '../store/sky';
+import { homeView, restoreView, tenseOf, useSky, useT } from '../store/sky';
 import { useYourStar, YourStar } from './YourStar';
 
 interface Fact { id: string; art: ReactNode; body: ReactNode; look?: [number, number] }
@@ -87,7 +87,7 @@ export function Facts({ onReady }: { onReady: () => void }) {
       const f = looks.current[best];
       if (best < 0) restoreView();
       else if (f?.look) engine.lookAt(engine.focus(...f.look));
-      else if (f && was < 0) engine.setView(useSky.getState().view === 'zenith' ? 'north' : useSky.getState().view);
+      else if (f && was < 0) engine.setView(homeView(shown.place));
     };
     read();
     addEventListener('scroll', read, { passive: true });

@@ -34,6 +34,7 @@ export const en: Content = {
   },
   noPole: 'The iron stake can’t be seen from here',
   compass: { n: 'north', e: 'east', s: 'south', w: 'west' },
+  turn: { label: 'Compass directions', n: 'Turn north', e: 'Turn east', s: 'Turn south', w: 'Turn west' },
   compassNote: 'When you look up, east is on the left',
   date: { title: 'Date', type: 'Type it: day, month, year', day: 'Day', month: 'Month', year: 'Year', done: 'Done', bad: 'There is no such day. Years run from 1900 to 2100.' },
   time: { title: 'Time', hours: 'Hours', minutes: 'Minutes' },
@@ -99,7 +100,7 @@ export const en: Content = {
     approx: 'approximate time', day: 'by day, behind the sunlight', sheet: (d, c) => `Poster: the sky on ${d}, ${c}`,
   },
   aria: {
-    sky: 'Sky. Left and right arrows turn time, up and down change the view, Enter opens the form.',
+    sky: 'Sky. Left and right arrows turn time, with Shift they turn you, up and down change the view, Enter opens the form.',
     summary: (city, date, time, seen, moon) => `The sky over ${city}, ${date}, ${time}. ${seen.length ? `Visible: ${seen.join(', ')}` : 'No planets are visible'}${moon === null ? '' : `, the Moon is ${moon}% lit`}.`,
   },
   about: {

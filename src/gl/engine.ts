@@ -1,12 +1,13 @@
 import { bodiesAt, magnitudeLimit, type SkyBodies } from '../astro/bodies';
-import { gazeAt, gazeToQuat, project, quatToGaze, unproject, ZENITH, type Projection } from '../astro/project';
+import { gazeAt, gazeToQuat, lookOf, project, quatToGaze, turnLook, unproject, wrap360, ZENITH, type Look, type Projection } from '../astro/project';
 import {
-  altitude, apply, applyT, clamp, dragTime, horizonMatrix, matFromQuat, mix, mul, poleOf, quatFromMat, slerp, smooth, transpose,
+  altitude, apply, applyT, azimuth, clamp, dragTime, horizonMatrix, matFromQuat, mix, mul, poleOf, quatFromMat, slerp, smooth, transpose, wrap180,
   HOUR, SIDEREAL, type Mat3, type Quat, type Vec3,
 } from '../astro/sky';
 import { skyLab } from '../astro/skyColor';
 import { SEED_STARS } from '../content/starSeeds';
 import type { Frame, Renderer } from './frame';
+import { groundHeight } from './ground';
 import { GLRenderer } from './renderer';
 
 export type ViewName = 'north' | 'south' | 'zenith';
@@ -20,6 +21,12 @@ export interface Framing {
 const IDLE = (SIDEREAL / 3600) * 60; // градусов в секунду
 /** Сколько ждать после точной остановки, прежде чем небо снова пойдёт само. */
 const HOLD = 3500;
+/** Высота взгляда стоя, градусы. */
+const STAND = 36;
+/** Место под линией земли на телефоне: там стоят слова сторон света, а под ними форма. */
+const WORDS = 40;
+/** Выбег поворота: за столько секунд скорость падает в e раз. */
+const COAST = 0.28;
 
 const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 /** Тяжёлый разгон и долгий выбег: так крутится что-то большое. */
@@ -33,6 +40,10 @@ export class SkyEngine {
   lat = 47.783;
   lon = 67.767;
   view: ViewName = 'north';
+  /** Куда человек повернулся сам. null: обычный взгляд, на полюс. */
+  look: Look | null = null;
+  /** Рука тянет степь: поворачиваемся, время стоит. */
+  turning = false;
   frame!: Frame;
   renderer: Renderer | null = null;
   reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -76,6 +87,10 @@ export class SkyEngine {
   private bodyKey = '';
   private pointer: { x: number; y: number } | null = null;
   private samples: { t: number; deg: number }[] = [];
+  /** Градусов азимута в секунду после того, как рука отпустила степь. */
+  private spin = 0;
+  private anchor = { x: 0, y: 0, az: 0, live: false };
+  private turned = new Set<(done: boolean) => void>();
   private slow = 0;
   private canvas!: HTMLCanvasElement;
   /** Полный список звёзд для подсказок и плаката. */
@@ -142,6 +157,10 @@ export class SkyEngine {
   /** Небо остановилось: пора обновить текст для диктора. */
   onSettle(fn: () => void) { this.settled.add(fn); return () => { this.settled.delete(fn); }; }
 
+  /** Человек поворачивается: false в начале жеста, true, когда остановился. */
+  onTurn(fn: (done: boolean) => void) { this.turned.add(fn); return () => { this.turned.delete(fn); }; }
+  private tell(done: boolean) { this.turned.forEach((f) => f(done)); }
+
   /* ——— размеры и взгляд ——— */
 
   resize() {
@@ -177,22 +196,31 @@ export class SkyEngine {
     const tall = w < h * 0.85;
     if (view === 'zenith') {
       if (tall) {
-        const line = this.line(h), box = Math.min(w * 1.02, line - 62);
+        const line = this.line(h) + WORDS - 14, box = Math.min(w * 1.02, line - 62);
         return { q: gazeToQuat(ZENITH), S: box / 4.12, cx: w / 2, cy: 60 + (line - 60) / 2 };
       }
       return { q: gazeToQuat(ZENITH), S: Math.min(w * 0.9, h * 0.93) / 4.12, cx: w > 1000 ? w * 0.64 : w / 2, cy: h * 0.5 };
     }
-    return this.gaze(view === 'south' ? 180 : tall ? 6 : 0, 36, w, h);
+    return this.look ? this.gaze(this.look.az, this.look.alt, w, h) : this.gaze(view === 'south' ? 180 : tall ? 6 : 0, STAND, w, h);
   }
-  private line(h: number) { return clamp(this.floor ? this.floor - 14 : h * 0.52, h * 0.34, h * 0.68); }
+  /** Обычный азимут этого места: на телефоне чуть правее севера, чтобы поместились сопки. */
+  usualAz(lat: number) { return lat < 0 ? 180 : this.portrait ? 6 : 0; }
+  get homeAz() { return this.usualAz(this.lat); }
+  /** Азимут, который сейчас на экране. */
+  get heading() { const { F } = quatToGaze(this.cur.q); return azimuth(F); }
+  /** Стоим и смотрим на полюс, как в начале. */
+  get atHome() { return this.view !== 'zenith' && !this.look && !this.custom; }
+  private line(h: number) { return clamp(this.floor ? this.floor - WORDS : h * 0.52, h * 0.34, h * 0.68); }
 
   /** Взгляд на азимут и высоту так, чтобы горизонт остался на своём месте, а под ним степь. */
   gaze(az: number, alt: number, w: number, h: number): Framing {
-    const tall = w < h * 0.85, drop = 2 * Math.tan((alt * Math.PI) / 360), base = 2 * Math.tan((36 * Math.PI) / 360);
+    const tall = w < h * 0.85, drop = 2 * Math.tan((alt * Math.PI) / 360), base = 2 * Math.tan((STAND * Math.PI) / 360);
     const S0 = tall ? Math.min(w * 0.6, (this.line(h) - 64) / 1.12) : Math.min(w * 0.36, h * 0.62);
     // Телефон боком: небо крупнее и чуть правее, слева лежит текст.
     const flat = h < 520 && !tall, k = flat ? 1.3 : 1;
-    return { q: gazeToQuat(gazeAt(az, alt)), S: (k * S0 * base) / drop, cx: w * (flat ? 0.58 : 0.5), cy: (tall ? this.line(h) : h * 0.867) - k * base * S0 };
+    // На низком экране под горизонтом должны поместиться стороны света и строка действий.
+    const ground = tall ? this.line(h) : Math.min(h * 0.867, h - (flat ? 88 : 106));
+    return { q: gazeToQuat(gazeAt(az, alt)), S: (k * S0 * base) / drop, cx: w * (flat ? 0.58 : 0.5), cy: ground - k * base * S0 };
   }
 
   setView(view: ViewName, instant = false) {
@@ -207,22 +235,56 @@ export class SkyEngine {
     this.glide(ms);
   }
 
-  private glide(ms: number) {
+  /** Повернуться лицом к азимуту. null: обычный взгляд. */
+  face(az: number | null, ms: number) {
+    this.stopSpin();
+    this.look = az === null ? null : { az: wrap360(az), alt: STAND };
+    if (this.view === 'zenith') { this.tell(true); return; }
+    this.custom = null;
+    this.rest();
+    this.glide(ms, () => this.tell(true));
+  }
+  /** Поворот с клавиатуры: сразу, без анимации. */
+  turnBy(deg: number) {
+    if (!this.take()) return;
+    this.look!.az = wrap360(this.look!.az + deg);
+    this.cur = this.target();
+    this.rest();
+    this.invalidate();
+    this.tell(true);
+  }
+  /** Пока человек поворачивается, небо само не идёт. */
+  private rest() {
+    this.holdUntil = performance.now() + HOLD;
+    if (Math.abs(this.omega) <= IDLE) this.omega = 0;
+  }
+
+  private glide(ms: number, done?: () => void) {
+    this.stopSpin();
     this.zoomTo = 1;
     if (!ms || this.reduced || !this.w) {
       this.tweens.delete('view');
       this.cur = this.target(); this.low = this.cur.low ? 1 : 0; this.zoom = 1; this.pan = { x: 0, y: 0 };
       this.invalidate();
+      done?.();
       return;
     }
-    const a = this.cur, z = this.zoom, pan = { ...this.pan }, low = this.low;
+    const a = this.cur, z = this.zoom, pan = { ...this.pan }, low = this.low, from = lookOf(a.q);
     this.tween('view', ms, (t) => {
-      const e = inOut(t), b = this.target();
-      this.cur = { q: slerp(a.q, b.q, e), S: a.S * (b.S / a.S) ** e, cx: mix(a.cx, b.cx, e), cy: mix(a.cy, b.cy, e) };
+      const e = inOut(t), b = this.target(), to = lookOf(b.q);
+      if (from && to && from.alt < 80 && to.alt < 80) {
+        // Стоя поворачиваем сам азимут: кратчайший поворот кадра завалил бы горизонт.
+        const l = turnLook(from, to, e), g = this.gaze(l.az, l.alt, this.w, this.h);
+        const p = this.gaze(from.az, from.alt, this.w, this.h), r = this.gaze(to.az, to.alt, this.w, this.h);
+        this.cur = {
+          q: g.q, S: g.S * (a.S / p.S) ** (1 - e) * (b.S / r.S) ** e,
+          cx: g.cx + mix(a.cx - p.cx, b.cx - r.cx, e), cy: g.cy + mix(a.cy - p.cy, b.cy - r.cy, e),
+        };
+      } else this.cur = { q: slerp(a.q, b.q, e), S: a.S * (b.S / a.S) ** e, cx: mix(a.cx, b.cx, e), cy: mix(a.cy, b.cy, e) };
       this.low = mix(low, b.low ? 1 : 0, e);
       this.zoom = z ** (1 - e);
       this.pan = { x: pan.x * (1 - e), y: pan.y * (1 - e) };
-    });
+    }, done);
   }
 
   projection(): Projection {
@@ -242,7 +304,7 @@ export class SkyEngine {
   focus(az: number, alt: number): (w: number, h: number) => Framing {
     return (w, h) => {
       const line = h * (this.portrait ? 0.4 : 0.42), a = Math.max(4, alt), c = Math.max(a * 0.5, 9), t = (d: number) => 2 * Math.tan((d * Math.PI) / 360);
-      const S = Math.min(this.framing('north', w, h).S, (h * 0.25) / Math.max(0.05, t(c) + t(a - c)));
+      const S = Math.min(this.gaze(0, STAND, w, h).S, (h * 0.25) / Math.max(0.05, t(c) + t(a - c)));
       return { q: gazeToQuat(gazeAt(az, c)), S, cx: w * (w > 900 ? 0.6 : 0.5), cy: line - t(c) * S, low: true };
     };
   }
@@ -268,6 +330,7 @@ export class SkyEngine {
 
   grab(x: number, y: number) {
     this.stopTime();
+    this.stopSpin();
     this.dragging = true;
     this.omega = 0;
     this.pointer = { x, y };
@@ -297,6 +360,73 @@ export class SkyEngine {
     this.omega = this.reduced || now - s[s.length - 1].t > 70 ? 0 : clamp((sum / span) * 1000, -260, 260);
     this.holdUntil = Math.abs(this.omega) > 2 ? 0 : now + HOLD;
     this.wake();
+  }
+
+  /* ——— рука на степи ——— */
+
+  /** Можно ли сейчас повернуться: стоим, не читаем факты, и взгляд не летит откуда-то ещё. */
+  private get steady(): Look | null {
+    if (this.view === 'zenith' || !this.w || this.lift > 0.05) return null;
+    const l = lookOf(this.cur.q);
+    if (!l || l.alt > 80) return null;
+    const g = this.gaze(l.az, l.alt, this.w, this.h);
+    return Math.abs(this.cur.S / g.S - 1) < 0.02 && Math.abs(this.cur.cy - g.cy) < 3 ? l : null;
+  }
+  /** Взгляд, который сейчас на экране, становится выбранным. */
+  private take() {
+    const l = this.steady;
+    if (!l) return false;
+    this.tweens.delete('view');
+    this.spin = 0;
+    this.look = l;
+    this.custom = null;
+    this.cur = this.target();
+    return true;
+  }
+  private stopSpin() { if (this.spin) { this.spin = 0; this.tell(true); } }
+
+  /** Точка ниже края земли, и за неё можно взяться. */
+  onGround(x: number, y: number) {
+    if (!this.steady) return false;
+    const h = unproject(this.projection(), x, y);
+    return altitude(h) < groundHeight(azimuth(h));
+  }
+  grabGround(x: number, y: number) {
+    if (!this.onGround(x, y)) return false;
+    this.stopSpin();
+    this.turning = true;
+    this.omega = 0;
+    this.anchor = { x, y, az: 0, live: false };
+    this.samples = [{ t: performance.now(), deg: 0 }];
+    this.wake();
+    return true;
+  }
+  dragGround(x: number, y: number) {
+    if (!this.turning) return;
+    const a = this.anchor, under = (px: number, py: number) => azimuth(unproject(this.projection(), px, py));
+    if (!a.live) {
+      // Касание без движения ничего не поворачивает.
+      if (Math.abs(x - a.x) < 3 || !this.take()) return;
+      a.live = true;
+      a.az = under(a.x, a.y);
+      this.tell(false);
+    }
+    const deg = wrap180(a.az - under(x, y)), now = performance.now();
+    this.look!.az = wrap360(this.look!.az + deg);
+    this.cur = this.target();
+    this.samples.push({ t: now, deg });
+    while (this.samples.length > 2 && now - this.samples[0].t > 110) this.samples.shift();
+    this.invalidate();
+  }
+  releaseGround(coast = true) {
+    if (!this.turning) return;
+    this.turning = false;
+    const now = performance.now(), s = this.samples;
+    this.holdUntil = now + HOLD;
+    this.wake();
+    if (!this.anchor.live) return;
+    const sum = s.slice(1).reduce((a, b) => a + b.deg, 0), v = clamp((sum / Math.max(16, now - s[0].t)) * 1000, -180, 180);
+    if (!coast || this.reduced || now - s[s.length - 1].t > 70 || Math.abs(v) < 6) this.tell(true); else this.spin = v;
   }
 
   /* ——— время ——— */
@@ -415,8 +545,17 @@ export class SkyEngine {
       busy = true;
     }
 
+    if (this.spin && this.look) {
+      this.look.az = wrap360(this.look.az + this.spin * dt);
+      this.cur = this.target();
+      this.spin *= Math.exp(-dt / COAST);
+      this.holdUntil = now + HOLD;
+      if (Math.abs(this.spin) < 2) this.stopSpin();
+      busy = true;
+    }
+
     let idle = false;
-    if (!this.dragging && !this.tweens.has('time')) {
+    if (!this.dragging && !this.turning && !this.tweens.has('time')) {
       const drift = this.reduced || this.paused.size || now < this.holdUntil ? 0 : IDLE;
       // Масса и трение: скорость тает сама, а у самой остановки её добирает постоянное трение.
       this.omega = drift + (this.omega - drift) * Math.exp(-dt / 1.05);
@@ -424,18 +563,19 @@ export class SkyEngine {
       this.omega = Math.abs(rest) <= stop ? drift : this.omega - Math.sign(rest) * stop;
       if (this.omega) { this.utc += (this.omega * dt / SIDEREAL) * HOUR; idle = this.omega === drift; busy ||= !idle; }
     }
-    const waiting = !this.reduced && !this.paused.size && !this.dragging && now < this.holdUntil;
+    const hand = this.dragging || this.turning;
+    const waiting = !this.reduced && !this.paused.size && !hand && now < this.holdUntil;
 
     // Самостоятельный ход виден и при 30 кадрах: батарея целее.
-    if (busy || this.dragging || this.dirty || (idle && now - this.lastDraw > 30)) {
-      this.watch(raw, busy || this.dragging);
+    if (busy || hand || this.dirty || (idle && now - this.lastDraw > 30)) {
+      this.watch(raw, busy || hand);
       this.paint();
       this.lastDraw = now;
     }
-    const moving = busy || this.dragging;
+    const moving = busy || hand;
     if (this.wasMoving && !moving) this.settled.forEach((f) => f());
     this.wasMoving = moving;
-    if (busy || this.dragging || idle || this.dirty) this.raf = requestAnimationFrame(this.tick);
+    if (moving || idle || this.dirty) this.raf = requestAnimationFrame(this.tick);
     else if (waiting) { clearTimeout(this.waiter); this.waiter = window.setTimeout(() => this.wake(), Math.max(20, this.holdUntil - now)); }
   }
   private waiter = 0;

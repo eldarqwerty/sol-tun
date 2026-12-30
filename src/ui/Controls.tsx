@@ -5,14 +5,14 @@ import { engine } from '../gl/engine';
 /** Действия с небом: лежат на степи обычными словами. */
 export function Controls({ onFacts }: { onFacts: () => void }) {
   const t = useT();
-  const { view, setView, trail, shown, set, full } = useSky();
+  const { view, az, setView, trail, shown, set, full } = useSky();
   const [trails, setTrails] = useState(false);
   const [copied, setCopied] = useState<'' | 'ok' | 'fail'>('');
   const lying = view === 'zenith';
 
   const turnTrail = (h: number) => { engine.trail = h; set({ trail: h }); engine.invalidate(); };
   const copy = async () => {
-    const url = location.origin + location.pathname + hashOf(shown, view);
+    const url = location.origin + location.pathname + hashOf(shown, view, az);
     history.replaceState(null, '', url);
     try { await navigator.clipboard.writeText(url); setCopied('ok'); } catch { setCopied('fail'); }
     window.setTimeout(() => setCopied(''), 2600);

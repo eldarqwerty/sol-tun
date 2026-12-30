@@ -37,6 +37,11 @@ async function open(hash = '', o = {}) {
 const sky = (p, f) => p.evaluate(f);
 const text = (p, s) => p.locator(s).allInnerTexts().then((x) => x.join(' ').replace(/\s+/g, ' '));
 const toFacts = async (p) => { await p.getByRole('button', { name: /Что (было|будет|происходит)/ }).click(); await p.waitForSelector('#facts'); await p.waitForTimeout(500); return all(p); };
+const heading = (p) => sky(p, () => window.__sky.heading);
+const turnGap = (a, c) => Math.abs(((a - c + 540) % 360) - 180);
+const faces = (p, az, e = 0.6) => p.waitForFunction(([a, t]) => !window.__sky.tweens.has('view') && Math.abs(((window.__sky.heading - a + 540) % 360) - 180) < t, [az, e], { timeout: 9000 })
+  .catch(async () => { throw new Error(`смотрим на ${await heading(p)}°, ждали ${az}°`); });
+const roll = (p) => sky(p, () => Math.abs(Math.asin(window.__sky.frame.proj.R[2])) * 57.3);
 const all = (p) => p.locator('#facts').evaluate((e) => [...e.querySelectorAll('p, h2, label')].map((x) => x.textContent).join(' '));
 
 const tests = {
@@ -54,6 +59,115 @@ const tests = {
       await p.mouse.up();
     }
     ok(await sky(p, () => Math.abs(window.__sky.utc) > 0), 'время');
+    return p;
+  },
+  'степь поворачивает, небо крутит время': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`);
+    const cursor = () => sky(p, () => getComputedStyle(document.querySelector('.grab')).cursor);
+    await p.mouse.move(700, 760); ok(await cursor() === 'ew-resize', 'над степью не тот курсор');
+    const u0 = await sky(p, () => window.__sky.utc), url = p.url();
+    await p.mouse.down();
+    const az = await sky(p, () => { const e = window.__sky, h = e.under(700, 760); return e.where(h) && e.heading; });
+    await p.mouse.move(400, 740, { steps: 10 });
+    // Рука ушла в небо, но жест остаётся поворотом.
+    await p.mouse.move(300, 300, { steps: 8 });
+    const mid = await heading(p);
+    ok(turnGap(mid, az) > 15, `не повернулись: ${az} и ${mid}`);
+    ok(p.url() === url, 'адрес меняется во время жеста');
+    ok(await sky(p, () => window.__sky.utc) === u0, 'поворот сдвинул время');
+    await p.waitForTimeout(120); await p.mouse.up(); await p.waitForTimeout(500);
+    near(turnGap(await heading(p), mid), 0, 0.01, 'рука стояла, выбега быть не должно');
+    ok(await sky(p, () => window.__sky.utc) === u0, 'после поворота время ушло');
+    ok(await roll(p) < 1e-6, 'горизонт накренился');
+    ok(p.url().includes(`&az=${Math.round(mid) % 360}`), `в адресе нет поворота: ${p.url()}`);
+    // Быстрый жест: короткий выбег в ту же сторону.
+    await p.mouse.move(900, 760); await p.mouse.down(); await p.mouse.move(600, 760, { steps: 5 });
+    const a = await heading(p); await p.mouse.up(); await p.waitForFunction(() => !window.__sky.spin, null, { timeout: 5000 });
+    const c = await heading(p); await p.waitForTimeout(200);
+    ok(turnGap(c, a) > 1 && turnGap(c, a) < 60, `выбег ${turnGap(c, a)}°`);
+    ok(await heading(p) === c, 'поворот не остановился');
+    // Небо: время идёт, взгляд стоит.
+    await p.mouse.move(900, 300); ok(await cursor() === 'grab', 'над небом не тот курсор');
+    const u1 = await sky(p, () => window.__sky.utc);
+    await p.mouse.down(); await p.mouse.move(800, 360, { steps: 8 }); await p.mouse.move(800, 760, { steps: 8 }); await p.mouse.up();
+    ok(Math.abs(await sky(p, () => window.__sky.utc) - u1) > 60000, 'небо не крутит время');
+    ok(await heading(p) === c, 'небо повернуло взгляд');
+    return p;
+  },
+  'точка степи остаётся под пальцем': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north&az=100`, { still: true });
+    const under = (x, y) => sky(p, `(() => { const P = __sky.projection(), a = (${x} - P.cx) / P.S, b = (P.cy - ${y}) / P.S, q = a * a + b * b, n = 1 / (4 + q); const h = [0, 1, 2].map((i) => (4 - q) * n * P.F[i] + 4 * a * n * P.R[i] + 4 * b * n * P.U[i]); return Math.atan2(-h[1], h[0]) * 57.29578; })()`);
+    await p.mouse.move(520, 722); const a = await under(520, 722);
+    await p.mouse.down();
+    for (const [x, y] of [[600, 730], [980, 745], [200, 770]]) { await p.mouse.move(x, y, { steps: 6 }); await p.waitForTimeout(60); near(turnGap(await under(x, y), a), 0, 0.05, 'точка ушла из-под пальца'); }
+    await p.mouse.up();
+    // Выбега при reduced motion нет.
+    const h = await heading(p); await p.waitForTimeout(300); ok(await heading(p) === h, 'выбег при reduced motion');
+    return p;
+  },
+  'стороны света: юг и Орион': async () => {
+    const p = await open(`#d=2026-12-30T23:00&${Z}&v=north`);
+    await p.waitForTimeout(4200);
+    const utc = await sky(p, () => { window.__sky.paused.add('тест'); window.__rolls = []; window.__sky.onFrame((f) => window.__rolls.push(Math.abs(f.proj.R[2]))); return window.__sky.utc; });
+    await p.getByRole('button', { name: 'Повернуться на юг' }).click();
+    await faces(p, 180);
+    const rolls = await sky(p, () => window.__rolls);
+    ok(rolls.length > 10 && Math.max(...rolls) < 1e-6, `крен по пути: ${Math.max(...rolls)}, кадров ${rolls.length}`);
+    near(await sky(p, () => window.__sky.utc) / 60000, utc / 60000, 1.5, 'поворот сдвинул время');
+    for (const n of ['orion', 'sirius', 'pleiades']) await p.waitForSelector(`[data-name=${n}][data-on]`, { timeout: 4000 });
+    const hit = await sky(p, () => { const r = (e) => e.getBoundingClientRect(), S = [...document.querySelectorAll('.side span')].map(r); return [...document.querySelectorAll('.name[data-on]')].filter((e) => { const a = r(e); return S.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top); }).map((e) => e.textContent); });
+    ok(!hit.length, `слова сторон закрыли имена: ${hit}`);
+    await p.waitForTimeout(400);
+    ok(p.url().endsWith('&az=180'), p.url());
+    // Лечь и встать: снова юг.
+    await p.getByRole('button', { name: 'Лечь на траву' }).click(); await p.waitForTimeout(1950);
+    ok(await sky(p, () => window.__sky.frame.proj.F[2] > 0.999 && !document.querySelector('.sides').checkVisibility({ visibilityProperty: true })), 'не легли');
+    await p.getByRole('button', { name: 'Встать' }).click(); await faces(p, 180);
+    await p.getByRole('button', { name: 'Повернуться на север' }).click(); await faces(p, 0);
+    await p.waitForTimeout(400);
+    ok(!p.url().includes('az='), 'обычный взгляд попал в адрес');
+    return p;
+  },
+  'Shift со стрелками': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`);
+    await p.locator('.grab').focus();
+    const u = await sky(p, () => window.__sky.utc);
+    await p.keyboard.press('Shift+ArrowRight'); near(await heading(p), 15, 1e-6, 'вправо');
+    await p.keyboard.press('Shift+ArrowLeft'); await p.keyboard.press('Shift+ArrowLeft'); near(await heading(p), 345, 1e-6, 'влево через ноль');
+    ok(await sky(p, () => window.__sky.utc) === u, 'Shift со стрелкой сдвинул время');
+    await p.waitForTimeout(400); ok(p.url().includes('&az=345'), p.url());
+    await p.keyboard.press('ArrowRight'); near(await heading(p), 345, 1e-6, 'обычная стрелка повернула');
+    return p;
+  },
+  'взгляд возвращается после погони, фактов и плаката': async () => {
+    const p = await open(`#d=1996-08-15T01:00&${Z}&v=north&az=140`);
+    await faces(p, 140);
+    await p.getByRole('button', { name: 'Показать погоню' }).click(); await faces(p, 0);
+    await p.waitForTimeout(300); await p.getByRole('button', { name: 'Закончить' }).click(); await faces(p, 140);
+    await p.waitForSelector('.chase-art', { state: 'detached' });
+    await p.getByRole('button', { name: 'Сделать плакат' }).click(); await p.waitForTimeout(1500);
+    await p.keyboard.press('Escape'); await faces(p, 140);
+    await p.waitForSelector('.poster', { state: 'detached' });
+    await sky(p, () => scrollTo(0, innerHeight * 2.05)); await p.waitForSelector('#facts');
+    await p.waitForFunction(() => window.__sky.custom, null, { timeout: 6000 });
+    await sky(p, () => scrollTo(0, 0)); await p.waitForFunction(() => !window.__sky.custom, null, { timeout: 6000 }); await faces(p, 140);
+    ok(p.url().includes('&az=140'), p.url());
+    return p;
+  },
+  'день: поворот отменяет Солнце': async () => {
+    const p = await open(`#d=2010-06-21T14:00&${Z}&v=north`, { still: true });
+    const sun = await heading(p);
+    ok(turnGap(sun, 0) > 60, 'днём смотрим не на Солнце');
+    await p.getByRole('button', { name: 'Повернуться на север' }).click(); await faces(p, 0);
+    await p.waitForTimeout(400); ok(p.url().includes('&az=0'), `днём север не записан: ${p.url()}`);
+    await p.getByRole('button', { name: 'Убрать Солнце' }).click(); await p.waitForTimeout(700);
+    await p.getByRole('button', { name: 'Вернуть Солнце' }).click(); await p.waitForTimeout(700);
+    near(turnGap(await heading(p), 0), 0, 0.01, 'Солнце перетянуло взгляд');
+    const q = await open(p.url().slice(p.url().indexOf('#')), { still: true });
+    near(turnGap(await heading(q), 0), 0, 0.01, 'ссылка с az открыла не то');
+    const s = await open('#d=2005-07-10T22:00&at=-33.87,151.21&n=S&v=south&az=чушь', { still: true });
+    near(await heading(s), 180, 0.01, 'Сидней');
+    p.errors.push(...q.errors, ...s.errors);
     return p;
   },
   'рука отпустила, небо докатилось и встало': async () => {
@@ -110,12 +224,9 @@ const tests = {
     const before = await sky(p, () => window.__sky.frame.limit);
     ok(before < 0, `днём видны звёзды: ${before}`);
     await p.getByRole('button', { name: 'Убрать Солнце' }).click();
-    await p.waitForTimeout(2300);
-    const after = await sky(p, () => window.__sky.frame.limit);
-    ok(after > 5.5, `звёзды не проступили: ${after}`);
+    await p.waitForFunction(() => window.__sky.frame.limit > 5.5, null, { timeout: 7000 }).catch(() => { throw new Error('звёзды не проступили'); });
     await p.getByRole('button', { name: 'Вернуть Солнце' }).click();
-    await p.waitForTimeout(1700);
-    ok(await sky(p, () => window.__sky.frame.limit) < 0, 'Солнце не вернулось');
+    await p.waitForFunction(() => window.__sky.frame.limit < 0, null, { timeout: 7000 }).catch(() => { throw new Error('Солнце не вернулось'); });
     return p;
   },
   'южный город': async () => {
@@ -154,8 +265,7 @@ const tests = {
     await sky(p, () => scrollTo(0, 0));
     await p.waitForTimeout(200);
     await p.getByRole('button', { name: 'Показать погоню' }).click();
-    await p.waitForTimeout(1700);
-    ok(await sky(p, () => window.__sky.frame.limit) > 4, 'в погоне светло');
+    await p.waitForFunction(() => window.__sky.frame.limit > 4, null, { timeout: 8000 }).catch(() => { throw new Error('в погоне светло'); });
     const q = await open('#d=2015-12-21T12:00&at=69.65,18.96&n=Тромсё&v=north', { still: true });
     ok((await toFacts(q)).includes('полярная ночь'), 'нет полярной ночи');
     p.errors.push(...q.errors);
@@ -247,7 +357,7 @@ const tests = {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { phone: true, still: true });
     const wide = () => sky(p, () => document.documentElement.scrollWidth);
     ok(await wide() <= 390, `лишняя ширина ${await wide()}`);
-    const small = await sky(p, () => [...document.querySelectorAll('.ui button, .ui a')].filter((e) => { const r = e.getBoundingClientRect(); const y = r.top + r.height / 2, x = r.left + r.width / 2; return r.width && [-20, 20].some((d) => document.elementFromPoint(x, y + d)?.closest('button, a') !== e); }).map((e) => e.textContent));
+    const small = await sky(p, () => [...document.querySelectorAll('.ui button, .ui a, .side')].filter((e) => { const r = e.getBoundingClientRect(); const y = r.top + r.height / 2, x = r.left + r.width / 2; return r.width && [-20, 20].some((d) => document.elementFromPoint(x, y + d)?.closest('button, a') !== e); }).map((e) => e.textContent));
     ok(!small.length, `мелкие кнопки: ${small}`);
     await toFacts(p); ok(await wide() <= 390, 'факты шире экрана');
     await sky(p, () => scrollTo(0, 0)); await p.waitForTimeout(200);

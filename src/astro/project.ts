@@ -1,4 +1,4 @@
-import { DEG, dot, fromAltAz, matFromQuat, quatFromMat, type Mat3, type Quat, type Vec3 } from './sky';
+import { clamp, DEG, dot, fromAltAz, matFromQuat, mix, quatFromMat, wrap180, type Mat3, type Quat, type Vec3 } from './sky';
 
 /** Взгляд: вперёд, вправо, вверх. Все векторы в осях горизонта. */
 export interface Gaze { F: Vec3; R: Vec3; U: Vec3 }
@@ -32,6 +32,20 @@ export const quatToGaze = (q: Quat): Gaze => {
   const m = matFromQuat(q);
   return { R: [m[0], m[1], m[2]], U: [m[3], m[4], m[5]], F: [-m[6], -m[7], -m[8]] };
 };
+
+/** Взгляд стоя: азимут и высота середины кадра. Горизонт при этом всегда ровный. */
+export interface Look { az: number; alt: number }
+
+/** Какой это взгляд стоя. null, если горизонт сейчас наклонён: так бывает, пока ложишься или встаёшь. */
+export function lookOf(q: Quat): Look | null {
+  const { F, R, U } = quatToGaze(q);
+  if (Math.abs(R[2]) > 1e-3 || U[2] < 0) return null;
+  return { az: wrap360(Math.atan2(-R[0], -R[1]) / DEG), alt: Math.asin(clamp(F[2], -1, 1)) / DEG };
+}
+export const wrap360 = (d: number) => ((d % 360) + 360) % 360;
+
+/** Поворот на месте: меняется сам азимут, по короткой дуге, поэтому горизонт не кренится. */
+export const turnLook = (a: Look, b: Look, t: number): Look => ({ az: wrap360(a.az + wrap180(b.az - a.az) * t), alt: mix(a.alt, b.alt, t) });
 
 export function project(p: Projection, h: Vec3): Point {
   const c = dot(h, p.F);

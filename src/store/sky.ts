@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { localToUtc, parseIso, toIso, utcToLocal, type LocalTime } from '../astro/time';
 import { bodyVec } from '../astro/bodies';
-import { altitude, apply, azimuth, horizonMatrix } from '../astro/sky';
+import { altitude, apply, azimuth, horizonMatrix, wrap180 } from '../astro/sky';
 import { CONTENT, LANGS, type Lang } from '../content';
 import type { Tense } from '../content/ru';
+import { wrap360 } from '../astro/project';
 import { engine, type ViewName } from '../gl/engine';
 
 export interface Place {
@@ -32,6 +33,8 @@ interface State {
   panel: Panel;
   mode: Mode;
   view: ViewName;
+  /** Куда человек повернулся сам, целые градусы. null: обычный взгляд, ночью на полюс, днём на Солнце. */
+  az: number | null;
   /** Сколько имён уже проявилось: кол, лошади, разбойники, остальные. */
   reveal: number;
   sunRemoved: boolean;
@@ -46,7 +49,10 @@ interface State {
   setLang: (l: Lang) => void;
   edit: (p: Partial<Moment>) => void;
   show: () => void;
+  /** Лечь на траву или встать. */
   setView: (v: ViewName) => void;
+  /** Повернуться лицом к азимуту. */
+  face: (az: number) => void;
   toggleSun: () => void;
 }
 
@@ -87,6 +93,7 @@ export const useSky = create<State>((set, get) => ({
   panel: null,
   mode: 'sky',
   view: 'north',
+  az: null,
   reveal: 0,
   sunRemoved: false,
   trail: 0,
@@ -103,18 +110,26 @@ export const useSky = create<State>((set, get) => ({
   show: () => {
     const shown = resolve(get().draft);
     set({ shown, draft: shown, started: true, panel: null, reveal: 0, sunRemoved: false, birthday: false });
-    writeHash(shown, get().view);
     engine.setCover(false);
     aim(shown, get().view);
+    writeHash(shown, get().view, null);
     engine.spinTo(shown.utc, shown.place.lat, shown.place.lon, revealNames);
   },
   setView: (view) => {
-    const before = get().view;
-    if (view === before && !facingSun) return;
+    if (view === get().view) return;
     set({ view });
-    facingSun = false;
-    engine.setView(view);
-    if (get().started) writeHash(get().shown, view);
+    look();
+    if (get().started) writeHash(get().shown, view, get().az);
+  },
+  face: (to) => {
+    const { shown, mode } = get();
+    if (mode !== 'sky') return;
+    const az = chosen(to, shown);
+    sun = null;
+    set({ az });
+    // Чем дальше поворот, тем он дольше: от 900 до 1200 мс.
+    const arc = Math.abs(wrap180((az ?? engine.homeAz) - engine.heading));
+    engine.face(az, engine.reduced ? 0 : 900 + (300 * arc) / 180);
   },
   toggleSun: () => {
     const on = !get().sunRemoved;
@@ -127,46 +142,67 @@ export const useSky = create<State>((set, get) => ({
       sunTimer = window.setTimeout(() => {
         const s = get();
         if (!s.sunRemoved || s.mode !== 'sky') return;
-        if (facingSun) { facingSun = false; engine.setView(s.view); }
+        if (sun) { sun = null; if (s.view !== 'zenith') engine.setView(s.view); }
         window.setTimeout(revealNames, engine.reduced ? 0 : 1300);
       }, engine.reduced ? 1200 : 3400);
     } else {
       const { lat, lon } = get().shown.place;
-      if (sunAt(engine.utc, lat, lon).alt > -1 && get().view !== 'zenith') faceSun(engine.utc, lat, lon);
+      const s = sunAt(engine.utc, lat, lon);
+      // Кто повернулся сам, того к Солнцу не разворачиваем.
+      if (s.alt > -1 && get().az === null) { sun = s; if (get().view !== 'zenith') look(); }
     }
   },
 }));
 
 let sunTimer = 0;
 let revealTimer = 0;
-/** Смотрим на Солнце, а не на север. */
-let facingSun = false;
-export const isFacingSun = () => facingSun;
+/** Солнце, к которому мы стоим лицом. null: смотрим на полюс или туда, куда человек повернулся сам. */
+let sun: { alt: number; az: number } | null = null;
 
 const sunAt = (utc: number, lat: number, lon: number) => {
   const h = apply(horizonMatrix(utc, lat, lon), bodyVec('sun', utc, lat, lon));
   return { alt: altitude(h), az: azimuth(h) };
 };
-function faceSun(utc: number, lat: number, lon: number) {
-  const s = sunAt(utc, lat, lon);
-  facingSun = true;
+const dayAt = (s: Shown) => sunAt(s.utc, s.place.lat, s.place.lon).alt > -0.8;
+/** Взгляд туда, где человек его оставил: лёжа, к Солнцу, на выбранный азимут или на полюс. */
+function look() {
+  const { view } = useSky.getState(), s = sun;
+  if (view === 'zenith' || !s) { engine.setView(view); return; }
+  engine.view = view;
   // Солнце держим справа от текста.
   engine.lookAt((w, h) => engine.gaze(s.az - (w < h * 0.85 ? 0 : 42), Math.max(36, s.alt - 30), w, h));
 }
-/** Вернуть обычный взгляд после фактов или погони. */
+/** Вернуть взгляд после фактов, плаката или погони. */
 export function restoreView() {
-  const s = useSky.getState(), { lat, lon } = s.shown.place;
-  if (facingSun && !s.sunRemoved) faceSun(s.shown.utc, lat, lon); else { facingSun = false; engine.setView(s.view); }
+  if (useSky.getState().sunRemoved) sun = null;
+  look();
 }
-/** Куда смотреть на новом месте: днём на Солнце, ночью на полюс. */
+/** Куда смотреть в новую ночь: днём на Солнце, ночью на полюс. Прежний поворот забываем. */
 function aim(s: Shown, view: ViewName) {
-  const { lat, lon } = s.place;
+  const { lat, lon } = s.place, home = homeView(s.place), still = engine.atHome && engine.view === home;
+  sun = dayAt(s) ? sunAt(s.utc, lat, lon) : null;
+  engine.look = null;
+  useSky.setState({ az: null });
   if (view === 'zenith') return;
-  const home = homeView(s.place);
   useSky.setState({ view: home });
-  if (sunAt(s.utc, lat, lon).alt > -0.8) faceSun(s.utc, lat, lon);
-  else if (facingSun || engine.view !== home) { facingSun = false; engine.setView(home); }
+  if (sun || !still) look();
 }
+/** Выбранный азимут целыми градусами. null, если это и есть обычный взгляд. */
+export function chosen(az: number, s: Shown): number | null {
+  const a = Math.round(wrap360(az)) % 360, home = homeView(s.place) === 'south' ? 180 : 0;
+  return !dayAt(s) && (a === home || a === engine.usualAz(s.place.lat)) ? null : a;
+}
+
+let hashTimer = 0;
+engine.onTurn((done) => {
+  // Повернулся сам: Солнце больше не ведёт взгляд.
+  sun = null;
+  if (!done) return;
+  useSky.setState({ az: engine.look && chosen(engine.look.az, useSky.getState().shown) });
+  // Адрес пишем после остановки и не чаще, чем разрешает браузер.
+  clearTimeout(hashTimer);
+  hashTimer = window.setTimeout(() => { const s = useSky.getState(); if (s.started) writeHash(s.shown, s.view, s.az); }, 250);
+});
 
 /** Имена проступают по одному: кол, лошади, разбойники, остальные. */
 export function revealNames() {
@@ -182,10 +218,12 @@ export function revealNames() {
 
 /* ——— адрес после # ——— */
 
-export const hashOf = (s: Shown, view: ViewName) =>
+export const hashOf = (s: Shown, view: ViewName, az: number | null = null) =>
   `#d=${toIso(s.local)}&at=${+s.place.lat.toFixed(3)},${+s.place.lon.toFixed(3)}` +
-  (s.place.bare ? '' : `&n=${encodeURIComponent(s.place.name)}`) + `&v=${view}` + (s.approx ? '&t=approx' : '');
-export const writeHash = (s: Shown, view: ViewName) => history.replaceState(null, '', hashOf(s, view));
+  (s.place.bare ? '' : `&n=${encodeURIComponent(s.place.name)}`) + `&v=${view}` + (az === null ? '' : `&az=${az}`) + (s.approx ? '&t=approx' : '');
+export const writeHash = (s: Shown, view: ViewName, az: number | null) => history.replaceState(null, '', hashOf(s, view, az));
+/** Азимут из ссылки: целое число от 0 до 359, иначе его как будто нет. */
+export const parseAz = (s: string | null) => (s !== null && /^\d{1,3}$/.test(s) && +s < 360 ? +s : null);
 
 export async function tzAt(lat: number, lon: number): Promise<string> {
   if (Math.abs(lat - ZHEZKAZGAN.lat) < 0.01 && Math.abs(lon - ZHEZKAZGAN.lon) < 0.01) return ZHEZKAZGAN.tz;
@@ -193,7 +231,7 @@ export async function tzAt(lat: number, lon: number): Promise<string> {
   return lookup(lat, lon);
 }
 
-export async function readHash(hash: string): Promise<{ moment: Moment; view: ViewName } | null> {
+export async function readHash(hash: string): Promise<{ moment: Moment; view: ViewName; az: number | null } | null> {
   const q = new URLSearchParams(hash.replace(/^#/, ''));
   const local = parseIso(q.get('d') ?? ''), at = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(q.get('at') ?? '');
   if (!local || !at) return null;
@@ -203,7 +241,7 @@ export async function readHash(hash: string): Promise<{ moment: Moment; view: Vi
   const place: Place = { lat, lon, tz: await tzAt(lat, lon), name: name || coordText(lat, lon), bare: !name };
   if (tzEqualsHome(lat, lon)) place.names = ZHEZKAZGAN.names;
   const view: ViewName = v === 'zenith' ? 'zenith' : homeView(place);
-  return { moment: { place, local, approx: q.get('t') === 'approx' }, view };
+  return { moment: { place, local, approx: q.get('t') === 'approx' }, view, az: parseAz(q.get('az')) };
 }
 const tzEqualsHome = (lat: number, lon: number) => Math.abs(lat - ZHEZKAZGAN.lat) < 0.01 && Math.abs(lon - ZHEZKAZGAN.lon) < 0.01;
 export const coordText = (lat: number, lon: number) => `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
@@ -212,12 +250,12 @@ export const coordText = (lat: number, lon: number) => `${lat.toFixed(3)}, ${lon
 export async function boot() {
   const link = location.hash ? await readHash(location.hash) : null;
   if (link) {
-    const shown = resolve(link.moment);
-    useSky.setState({ shown, draft: shown, view: link.view, started: true, reveal: 0, sunRemoved: false });
+    const shown = resolve(link.moment), az = link.az === null ? null : chosen(link.az, shown);
+    useSky.setState({ shown, draft: shown, view: link.view, az, started: true, reveal: 0, sunRemoved: false });
     engine.lat = shown.place.lat; engine.lon = shown.place.lon;
-    engine.setView(link.view, true);
+    if (az === null) aim(shown, link.view); else engine.look = { az, alt: 36 };
+    if (!sun || link.view === 'zenith') engine.setView(link.view, true);
     engine.setTime(shown.utc);
-    if (link.view !== 'zenith') aim(shown, link.view);
   } else {
     const s = useSky.getState().shown;
     engine.lat = s.place.lat; engine.lon = s.place.lon;

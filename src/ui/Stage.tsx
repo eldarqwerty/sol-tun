@@ -14,6 +14,11 @@ export function Stage() {
     engine.attach(el).then(() => useSky.setState({ full: engine.renderer!.full }));
     const g = area.current!;
     const fingers = new Map<number, { x: number; y: number }>();
+    /** Что взяла рука. До отпускания не меняется. */
+    let kind: 'sky' | 'steppe' = 'sky';
+    const take = (x: number, y: number) => { if (kind === 'steppe') engine.grabGround(x, y); else engine.grab(x, y); };
+    const drop = (coast: boolean) => { if (kind === 'steppe') engine.releaseGround(coast); else { engine.release(); if (!coast) engine.omega = 0; } };
+    const over = (e: PointerEvent) => useSky.getState().mode === 'sky' && engine.onGround(e.clientX, e.clientY);
     let pinch = 0, start = { x: 0, y: 0, t: 0 }, moved = 0;
     const pos = (e: { clientX: number; clientY: number }) => ({ x: e.clientX, y: e.clientY });
     const busy = () => { const s = useSky.getState(); return s.mode === 'poster' || s.mode === 'about'; };
@@ -25,25 +30,26 @@ export function Stage() {
       if (fingers.size === 1) {
         start = { ...pos(e), t: performance.now() };
         moved = 0;
-        engine.grab(e.clientX, e.clientY);
+        kind = over(e) ? 'steppe' : 'sky';
+        take(e.clientX, e.clientY);
         g.dataset.grab = '';
+        g.toggleAttribute('data-steppe', kind === 'steppe');
       } else if (fingers.size === 2) {
-        engine.release();
-        engine.omega = 0;
+        drop(false);
         const [a, b] = [...fingers.values()];
         pinch = Math.hypot(a.x - b.x, a.y - b.y);
       }
     };
     const move = (e: PointerEvent) => {
       if (!fingers.has(e.pointerId)) {
-        if (e.pointerType === 'mouse' && !busy()) probe(e.clientX, e.clientY, false);
+        if (e.pointerType === 'mouse' && !busy()) { probe(e.clientX, e.clientY, false); g.toggleAttribute('data-steppe', over(e)); }
         return;
       }
       const events = e.getCoalescedEvents?.() ?? [];
       if (fingers.size === 1) {
         moved = Math.max(moved, Math.hypot(e.clientX - start.x, e.clientY - start.y));
-        for (const c of events.length ? events : [e]) engine.drag(c.clientX, c.clientY);
-        if (moved > 6) { probe(-1, -1, false); if (!useSky.getState().touched) useSky.setState({ touched: true }); }
+        for (const c of events.length ? events : [e]) if (kind === 'steppe') engine.dragGround(c.clientX, c.clientY); else engine.drag(c.clientX, c.clientY);
+        if (moved > 6) { probe(-1, -1, false); if (kind === 'sky' && !useSky.getState().touched) useSky.setState({ touched: true }); }
       }
       fingers.set(e.pointerId, pos(e));
       if (fingers.size === 2) {
@@ -55,12 +61,12 @@ export function Stage() {
     const up = (e: PointerEvent) => {
       if (!fingers.delete(e.pointerId)) return;
       if (fingers.size === 0) {
-        engine.release();
+        drop(true);
         delete g.dataset.grab;
         if (moved < 6 && performance.now() - start.t < 400 && e.type === 'pointerup') probe(e.clientX, e.clientY, true);
       } else if (fingers.size === 1) {
         const [p] = fingers.values();
-        engine.grab(p.x, p.y);
+        take(p.x, p.y);
       }
     };
     const wheel = (e: WheelEvent) => {

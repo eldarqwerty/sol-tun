@@ -8,6 +8,7 @@ import { homeView, placeName, readHash, useSky, useT } from '../store/sky';
 import { Controls } from './Controls';
 import { Figures } from './Figures';
 import { Labels } from './Labels';
+import { Sides } from './Sides';
 import { SkyForm } from './SkyForm';
 import { Stage } from './Stage';
 import { TimeReadout } from './TimeReadout';
@@ -47,8 +48,10 @@ export function App() {
       const l = await readHash(location.hash);
       if (!l) return;
       useSky.setState({ draft: l.moment });
-      useSky.getState().show();
-      if (l.view === 'zenith') useSky.getState().setView('zenith');
+      const s = useSky.getState();
+      s.show();
+      if (l.az !== null) s.face(l.az);
+      s.setView(l.view);
     };
     addEventListener('hashchange', onHash);
     return () => { removeEventListener('scroll', onScroll); removeEventListener('hashchange', onHash); clearTimeout(idle); };
@@ -60,11 +63,12 @@ export function App() {
       if (s.mode !== 'sky' || s.panel || e.ctrlKey || e.metaKey || e.altKey) return;
       const free = el === document.body || el.dataset?.sky !== undefined;
       if (!free) return;
+      if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); engine.turnBy(e.key === 'ArrowLeft' ? -15 : 15); return; }
       const stop = () => { e.preventDefault(); s.set({ touched: true }); };
       if (e.key === 'ArrowLeft') { stop(); engine.nudge(-10); }
       else if (e.key === 'ArrowRight') { stop(); engine.nudge(10); }
       else if (e.key === 'ArrowUp') { stop(); s.setView('zenith'); }
-      else if (e.key === 'ArrowDown') { stop(); s.setView(homeView(s.shown.place)); }
+      else if (e.key === 'ArrowDown') { stop(); const home = homeView(s.shown.place); if (s.view === 'zenith') s.setView(home); else if (!engine.atHome) s.face(engine.homeAz); }
       else if (e.key === 'Enter') { stop(); document.querySelector<HTMLElement>('[data-form=date]')?.click(); }
     };
     addEventListener('keydown', key);
@@ -86,6 +90,7 @@ export function App() {
       <main data-day={(daylight && !sunRemoved) || undefined} data-mode={mode} data-open={panel ?? undefined}>
         <Stage />
         <Figures />
+        <Sides />
         <Labels />
         <div className="scrim" />
         <div className="ui" inert={mode === 'poster' || mode === 'about'}>
