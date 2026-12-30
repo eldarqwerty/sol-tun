@@ -8,7 +8,7 @@ h1, h2, p, ul, figure { margin: 0; padding: 0; font-weight: inherit; font-size: 
 ul { list-style: none; }
 main { min-height: 170svh; }
 :root[data-lock] { overflow: hidden; }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--robbers); outline-offset: 5px; border-radius: 2px; }
@@ -31,7 +31,7 @@ a { color: inherit; }
 /* Днём тихий текст почти такой же светлый, как главный: иначе на облаке он теряется. */
 main[data-day] { --soft: rgb(246 241 228 / .94); }
 /* Облака заходят и за текст: тень держит буквы читаемыми. */
-main[data-day]:not([data-open]) :is(.brand, .lang, .question, .s-pre, .word, .s-line, .note, .under .link, .about-link) { text-shadow: 0 0 12px rgb(6 10 28 / .6), 0 0 3px rgb(6 10 28 / .75); }
+main[data-day]:not([data-open]) :is(.brand, .lang, .question, .s-pre, .word, .s-line, .note, .under .link, .about-link, .unwrap :is(h1, p, .link)) { text-shadow: 0 0 12px rgb(6 10 28 / .6), 0 0 3px rgb(6 10 28 / .75); }
 main[data-day] .compass { text-shadow: 0 0 6px var(--steppe), 0 0 2px var(--steppe); }
 .rope { stroke: var(--horses); stroke-width: 1.5; }
 .gang { stroke: var(--robbers); stroke-width: 1.7; }
@@ -109,6 +109,7 @@ main[data-ask] .bottom { justify-content: flex-end; }
 
 .bottom { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 0 var(--pad) calc(18px + env(safe-area-inset-bottom)); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; column-gap: 26px; }
+@media (max-width: 1365px) { .controls { column-gap: 18px; } }
 .act { min-height: 44px; font-size: 18px; color: var(--soft); transition: color var(--fast) ease, transform 160ms var(--ease); white-space: nowrap; }
 .act[aria-pressed=true], .act[aria-expanded=true] { color: var(--star); }
 .more { display: contents; }
@@ -318,6 +319,7 @@ main[data-mode=chase] .controls { display: none; }
 .star-mark { position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; font-size: 22px; font-weight: 500; }
 .star-mark::before { content: ''; position: absolute; left: -15px; top: -15px; width: 28px; height: 28px; border: 1.5px solid var(--robbers); border-radius: 50%; }
 .star-mark span { position: absolute; left: 24px; top: -.75em; line-height: 1.5; }
+.star-mark[data-left] span { left: auto; right: 24px; }
 @media (max-width: 760px), (max-aspect-ratio: 17/20) {
   .facts { padding-top: 58svh; }
   .fact { grid-template-columns: 1fr; gap: 14px; }
@@ -333,11 +335,42 @@ main[data-mode=chase] .controls { display: none; }
 .about li { padding: 10px 0; display: grid; gap: 1px; }
 .about li a { justify-self: start; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .about li span { color: var(--soft); font-size: 18px; }
+/* ——— подарок ——— */
+.give .about-in { gap: 18px; }
+.give .cta { justify-self: start; }
+.give-night { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; font-size: 24px; font-weight: 500; line-height: 1.35; }
+.give-night .link { font-weight: 400; }
+.give-names { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; }
+.give .picker { gap: 2px; width: 100%; max-width: none; justify-items: stretch; }
+.give .picker :is(input, textarea) { font-size: 24px; }
+.give textarea { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 0; font-weight: 300; line-height: 1.35; resize: none; transition: border-color var(--fast) ease; }
+.give textarea:focus { outline: 0; border-color: var(--robbers); }
+.give textarea::placeholder { color: rgb(246 241 228 / .45); }
+.give-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; margin-top: 6px; }
+.give .note:empty { display: none; }
+
+.unwrap { position: absolute; left: var(--pad); top: clamp(72px, 10.5vh, 108px); display: grid; align-items: start; width: min(760px, calc(100vw - 2 * var(--pad))); pointer-events: none; }
+.unwrap section { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 220ms var(--ease), visibility 0s 220ms; outline: 0; overflow-wrap: anywhere; }
+.unwrap section[data-on] { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 900ms var(--ease); }
+.unwrap h1 { font-size: clamp(38px, 5vw, 78px); font-weight: 300; line-height: 1.08; max-width: 12em; text-wrap: balance; }
+.unwrap-big { font-size: clamp(27px, 3.1vw, 46px); font-weight: 300; line-height: 1.22; max-width: 17em; text-wrap: balance; }
+.unwrap-say { font-size: clamp(30px, 3.9vw, 60px); font-weight: 300; line-height: 1.18; max-width: 14em; white-space: pre-line; text-wrap: pretty; }
+.unwrap-say[data-long] { font-size: clamp(23px, 2.5vw, 38px); line-height: 1.28; max-width: 20em; }
+.unwrap-by { font-size: 22px; margin-top: 14px; color: var(--soft); }
+.unwrap .note { margin-top: 14px; }
+.unwrap-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; margin-top: 24px; }
+main[data-mode=open] .bottom { justify-content: flex-end; }
+@media (max-width: 760px), (max-aspect-ratio: 17/20) {
+  main[data-mode=open] .bottom { display: none; }
+  .unwrap { position: static; padding: 0 var(--pad) calc(22px + env(safe-area-inset-bottom)); width: auto; }
+  .unwrap-acts { margin-top: 18px; }
+  .unwrap section { align-self: end; }
+}
 .about .link { justify-self: start; }
 
 /* ——— плакат ——— */
 .ui { transition: opacity var(--calm) var(--ease); }
-main[data-mode=poster] :is(.ui, .labels, .figures), main[data-mode=about] :is(.ui, .labels, .figures) { opacity: 0 !important; }
+main[data-mode=poster] :is(.ui, .labels, .figures), main:is([data-mode=about], [data-mode=gift]) :is(.ui, .labels, .figures) { opacity: 0 !important; }
 .labels, .figures { transition: opacity var(--calm) var(--ease); }
 .poster { position: fixed; inset: 0; overflow-y: auto; outline: 0; background: rgb(6 10 28 / 0); overscroll-behavior: contain; transition: background-color 420ms var(--ease), opacity 220ms var(--ease); }
 .poster[data-stage=sheet], .poster[data-stage=done] { background: var(--steppe); }

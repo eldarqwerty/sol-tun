@@ -8,6 +8,8 @@
 
 Enter a date, a time and a city. Drag the sky and it turns around Polaris while the clock follows. Drag the steppe and you turn yourself while time stands still: in winter Orion's Belt and Sirius are in the south. If it was daytime, remove the Sun and see the stars that were there. The sky carries its Kazakh names: Temirqazyq, the iron stake; two horses tied to it, Aqbozat and Kökbozat; and Jetiqaraqshy, seven robbers who chase them all night. You can find a star whose light left it when you were born, and save the sky as a poster. Turn the sound on and you hear the wind, crickets on summer nights, a dombra tune, and one note for each name.
 
+You can give a sky as a gift. Pick a night, write a few words and send the link: your friend's sky turns to that night by itself, then a star and your words appear. The names and words live inside the link, after `#`, and never reach a server.
+
 Everything runs in the browser. There is no server and no analytics, and the site never asks for your location.
 
 ## How it works

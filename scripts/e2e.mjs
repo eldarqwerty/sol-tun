@@ -63,6 +63,29 @@ const hide = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 
 const settled = async (p) => { let x = []; for (let i = 0; i < 14; i++) { await p.waitForTimeout(150); x = await clashes(p); if (!x.length) break; } return x; };
 const all = (p) => p.locator('#facts').evaluate((e) => [...e.querySelectorAll('p, h2, label')].map((x) => x.textContent).join(' '));
 
+/** Худший контраст букв с тем, что под ними. Два снимка: с буквами и без букв, но с их тенью. Где они разные, там буква, и под ней меряем фон. Черта под словом не буква. */
+const contrast = async (p, lab, list = '.brand, .lang, .question, .s-pre, .s-date, .s-line, .s-line .word, .under .note') => {
+  await p.addStyleTag({ content: `:is(${list}) { text-decoration-color: transparent !important; transition: none !important; } :root[data-bare] :is(${list}) { -webkit-text-fill-color: transparent !important; }` });
+  const boxes = await p.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, x: r.left, y: r.top, w: r.width, h: r.height, a: +(getComputedStyle(e).color.match(/[\d.]+/g)[3] ?? 1) }; }), list);
+  const full = (await p.screenshot()).toString('base64'); await sky(p, () => document.documentElement.toggleAttribute('data-bare', true));
+  const bare = (await p.screenshot()).toString('base64'); await sky(p, () => document.documentElement.toggleAttribute('data-bare', false));
+  return lab.evaluate(async ([full, bare, boxes]) => {
+    const read = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); };
+    const A = await read(full), B = await read(bare), L = (v) => v.map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+    let worst = 99, where = '';
+    for (const b of boxes) for (let y = Math.max(0, b.y | 0); y < b.y + b.h; y++) for (let x = Math.max(0, b.x | 0); x < b.x + b.w; x++) {
+      const i = (y * A.width + x) * 4; if (Math.abs(A.data[i] - B.data[i]) < 60) continue;
+      const back = [0, 1, 2].map((k) => B.data[i + k]), ink = [246, 241, 228].map((v, k) => v * b.a + back[k] * (1 - b.a)), c = (L(ink) + 0.05) / (L(back) + 0.05);
+      if (c < worst) { worst = c; where = b.t; }
+    }
+    return { worst, where };
+  }, [full, bare, boxes]);
+};
+/** Дата компьютера, какой её увидит страница. */
+const dateAt = (utc) => `(() => { const D = Date, k = ${utc - Date.now()}; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + k); } static now() { return D.now() + k; } }; })()`;
+const giftOf = (...a) => '&g=' + Buffer.from(a.join('\n')).toString('base64url');
+const step = (p, name) => p.waitForSelector(`[data-step=${name}][data-on]`, { timeout: 15000 }).catch(() => { throw new Error(`не дошли до шага ${name}`); });
+
 const tests = {
   'звезда остаётся под пальцем': async () => {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`);
@@ -83,10 +106,10 @@ const tests = {
   'степь поворачивает, небо крутит время': async () => {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`);
     const cursor = () => sky(p, () => getComputedStyle(document.querySelector('.grab')).cursor);
-    await p.mouse.move(700, 760); ok(await cursor() === 'ew-resize', 'над степью не тот курсор');
+    await p.mouse.move(700, 722); ok(await cursor() === 'ew-resize', 'над степью не тот курсор');
     const u0 = await sky(p, () => window.__sky.utc), url = p.url();
     await p.mouse.down();
-    const az = await sky(p, () => { const e = window.__sky, h = e.under(700, 760); return e.where(h) && e.heading; });
+    const az = await sky(p, () => { const e = window.__sky, h = e.under(700, 722); return e.where(h) && e.heading; });
     await p.mouse.move(400, 740, { steps: 10 });
     // Рука ушла в небо, но жест остаётся поворотом.
     await p.mouse.move(300, 300, { steps: 8 });
@@ -100,7 +123,7 @@ const tests = {
     ok(await roll(p) < 1e-6, 'горизонт накренился');
     ok(p.url().includes(`&az=${Math.round(mid) % 360}`), `в адресе нет поворота: ${p.url()}`);
     // Быстрый жест: короткий выбег в ту же сторону.
-    await p.mouse.move(900, 760); await p.mouse.down(); await p.mouse.move(600, 760, { steps: 5 });
+    await p.mouse.move(900, 722); await p.mouse.down(); await p.mouse.move(600, 722, { steps: 5 });
     const a = await heading(p); await p.mouse.up(); await p.waitForFunction(() => !window.__sky.spin, null, { timeout: 5000 });
     const c = await heading(p); await p.waitForTimeout(200);
     ok(turnGap(c, a) > 1 && turnGap(c, a) < 60, `выбег ${turnGap(c, a)}°`);
@@ -275,11 +298,11 @@ const tests = {
   'телефон: «Ещё»': async () => {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { phone: true, still: true });
     const seen = (n) => p.locator('.controls').getByText(n, { exact: true }).isVisible(), more = p.getByRole('button', { name: 'Ещё' });
-    for (const n of ['Лечь на траву', 'Показать погоню', 'Сделать плакат']) ok(await seen(n), `не видно: ${n}`);
-    for (const n of ['Следы', 'Что было в ту ночь', 'Ссылка']) ok(!(await seen(n)), `должно быть спрятано: ${n}`);
+    for (const n of ['Лечь на траву', 'Показать погоню', 'Подарить другу']) ok(await seen(n), `не видно: ${n}`);
+    for (const n of ['Сделать плакат', 'Следы', 'Что было в ту ночь', 'Ссылка']) ok(!(await seen(n)), `должно быть спрятано: ${n}`);
     await more.focus(); await p.keyboard.press('Enter');
     ok(await more.getAttribute('aria-expanded') === 'true' && await seen('Следы'), 'не открылось с клавиатуры');
-    await p.keyboard.press('Tab'); ok(await sky(p, () => document.activeElement.textContent) === 'Следы', 'Tab не ведёт внутрь');
+    await p.keyboard.press('Tab'); ok(await sky(p, () => document.activeElement.textContent) === 'Сделать плакат', 'Tab не ведёт внутрь');
     await p.keyboard.press('Escape');
     ok(!(await seen('Следы')) && await sky(p, () => document.activeElement.textContent) === 'Ещё', 'Escape или фокус');
     await more.tap(); ok(await seen('Ссылка'), 'не открылось касанием'); await p.waitForTimeout(200);
@@ -348,26 +371,7 @@ const tests = {
   'облака: днём есть, ночью нет, текст читается': async () => {
     const p = await open(`#d=2026-07-15T14:00&${Z}&v=north`, { draw: true, still: true });
     await p.waitForTimeout(700);
-    // Два снимка: с буквами и без букв, но с их тенью. Где они разные, там буква, и под ней меряем фон. Черта под словом не буква.
-    const lab = await p.context().newPage();
-    const look = async () => {
-      const list = '.brand, .lang, .question, .s-pre, .s-date, .s-line, .s-line .word, .under .note';
-      await p.addStyleTag({ content: `:is(${list}) { text-decoration-color: transparent !important; transition: none !important; } :root[data-bare] :is(${list}) { -webkit-text-fill-color: transparent !important; }` });
-      const boxes = await p.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, x: r.left, y: r.top, w: r.width, h: r.height, a: +(getComputedStyle(e).color.match(/[\d.]+/g)[3] ?? 1) }; }), list);
-      const full = (await p.screenshot()).toString('base64'); await sky(p, () => document.documentElement.toggleAttribute('data-bare', true));
-      const bare = (await p.screenshot()).toString('base64'); await sky(p, () => document.documentElement.toggleAttribute('data-bare', false));
-      return lab.evaluate(async ([full, bare, boxes]) => {
-        const read = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); };
-        const A = await read(full), B = await read(bare), L = (v) => v.map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
-        let worst = 99, where = '';
-        for (const b of boxes) for (let y = Math.max(0, b.y | 0); y < b.y + b.h; y++) for (let x = Math.max(0, b.x | 0); x < b.x + b.w; x++) {
-          const i = (y * A.width + x) * 4; if (Math.abs(A.data[i] - B.data[i]) < 60) continue;
-          const back = [0, 1, 2].map((k) => B.data[i + k]), ink = [246, 241, 228].map((v, k) => v * b.a + back[k] * (1 - b.a)), c = (L(ink) + 0.05) / (L(back) + 0.05);
-          if (c < worst) { worst = c; where = b.t; }
-        }
-        return { worst, where };
-      }, [full, bare, boxes]);
-    };
+    const lab = await p.context().newPage(), look = () => contrast(p, lab);
     for (const [h, from, to] of [['06:30', 0.3, 1], ['09:00', 0.9, 1], ['12:00', 0.9, 1], ['16:00', 0.9, 1], ['01:00', 0, 0]]) for (const az of ['', '&az=0', '&az=250']) {
       await sky(p, `location.hash = '#d=2026-07-15T${h}&${Z}&v=north${az}'`); await p.waitForTimeout(650);
       const cloud = await sky(p, () => window.__sky.frame.cloud);
@@ -604,6 +608,80 @@ const tests = {
     ok(d === 0, `лишних кадров ${d}`);
     return p;
   },
+  'подарок: собрать, посмотреть, отправить': async () => {
+    const p = await open(`#d=2001-08-15T23:00&${Z}&v=north`, { still: true });
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await p.getByRole('button', { name: 'Подарить другу' }).click();
+    await p.getByLabel('Кому').fill('Айша'); await p.getByLabel('От кого').fill('Данияр');
+    await p.getByLabel('Твои слова').fill('С днём рождения!\nСмотри вверх. ' + 'я'.repeat(400));
+    ok((await p.getByLabel('Твои слова').inputValue()).length === 160, 'длинное не обрезалось');
+    ok((await text(p, '.give')).includes('Осталось 0'), 'нет счётчика');
+    await p.getByLabel('Твои слова').fill('С днём рождения!\nСмотри вверх.');
+    await p.getByRole('button', { name: 'Посмотреть, как увидит друг' }).click();
+    await step(p, 'cover'); ok((await text(p, '[data-step=cover]')).includes('Айша, тебе подарили небо'), 'обложка');
+    await p.getByRole('button', { name: 'Вернуться к подарку' }).click();
+    ok(await p.getByLabel('Кому').inputValue() === 'Айша', 'написанное пропало');
+    await p.getByRole('button', { name: 'Скопировать ссылку' }).click(); await p.waitForTimeout(200);
+    ok((await text(p, '.give')).includes('Ссылка скопирована'), 'не сказали, что скопировано');
+    const url = await sky(p, () => navigator.clipboard.readText());
+    ok(url.startsWith(URL + '#d=2001-08-15T23:00&') && url.includes('&g='), url);
+    await p.keyboard.press('Escape'); ok(await p.locator('.give').count() === 0 && (await text(p, 'h1')).includes('15 августа 2001'), 'Escape');
+    const f = await open(url.slice(URL.length));
+    ok(await f.locator('.form').count() === 0, 'мелькнул вопрос');
+    await step(f, 'cover'); ok(await sky(f, () => window.__sky.live), 'начинаем не с этой минуты');
+    await f.getByRole('button', { name: 'Открыть' }).click(); await step(f, 'night');
+    ok((await text(f, '[data-step=night]')).includes('Таким было небо 15 августа 2001 в 23:00'), await text(f, '[data-step=night]'));
+    near(await sky(f, () => window.__sky.utc), Date.UTC(2001, 7, 15, 17), 6 * 3600000, 'не та ночь');
+    await f.locator('[data-step=night]').getByRole('button').click(); await step(f, 'star');
+    ok((await text(f, '[data-step=star]')).includes('светов'), 'нет звезды');
+    await f.locator('[data-step=star]').getByRole('button').click(); await step(f, 'words');
+    ok((await f.locator('.unwrap-say').innerText()) === 'С днём рождения!\nСмотри вверх.', await f.locator('.unwrap-say').innerText());
+    await f.getByRole('button', { name: 'Остаться под этим небом' }).click(); await f.waitForSelector('.controls');
+    ok(!f.url().includes('g=') && (await text(f, 'h1')).includes('15 августа 2001'), f.url());
+    p.errors.push(...f.errors); await f.context().close();
+    return p;
+  },
+  'подарок: друг дарит дальше': async () => {
+    const p = await open(`#d=2001-03-10T14:00&${Z}&v=north` + giftOf(1, 'Айша', '', ''), { still: true });
+    for (const s of ['cover', 'night', 'star']) { await step(p, s); if (s === 'night') ok((await text(p, '[data-step=night]')).includes('Мы его убрали'), 'про Солнце'); await p.locator(`[data-step=${s}]`).getByRole('button').click(); }
+    await step(p, 'words'); ok((await text(p, '.unwrap-say')).includes('Это небо твоё'), 'без слов пусто');
+    await p.getByRole('button', { name: 'Подарить небо другу' }).click();
+    await p.waitForSelector('.panel input');
+    await p.locator('.panel input').first().fill('05.05.1999'); await p.keyboard.press('Enter');
+    await p.getByRole('button', { name: 'Показать ту ночь' }).click();
+    await p.waitForSelector('.give', { timeout: 15000 });
+    ok((await text(p, '.give-night')).includes('5 мая 1999, 23:00'), await text(p, '.give-night'));
+    ok(await p.getByLabel('Кому').inputValue() === '', 'в форме чужие имена');
+    return p;
+  },
+  'подарок: чужой текст остаётся текстом, порченая ссылка открывает небо': async () => {
+    const p = await open(`#d=2001-08-15T23:00&${Z}&v=north` + giftOf(1, '<img src=x onerror=window.__bad=1>', '<b>Я</b>', '<script>window.__bad=1</script>'), { still: true });
+    await step(p, 'cover'); ok((await text(p, 'h1')).includes('<img src=x'), await text(p, 'h1'));
+    ok(await sky(p, () => !window.__bad && !document.querySelector('.unwrap img, .unwrap b, .unwrap script')), 'разметка сработала');
+    // Из подарка по обычной ссылке, по другому подарку и по испорченному.
+    await sky(p, `location.hash = '#d=1999-05-05T23:00&${Z}&v=north'`); await p.waitForSelector('.form');
+    ok(await p.locator('.unwrap').count() === 0, 'подарок остался');
+    for (const n of ['Ермек', 'Сая']) { await sky(p, `location.hash = '#d=1999-05-05T23:00&${Z}&v=north${giftOf(0, n, '', 'Привет')}'`); await p.getByText(`${n}, тебе подарили небо`).waitFor(); await p.getByRole('button', { name: 'Открыть' }).click(); await step(p, 'night'); }
+    await sky(p, `location.hash = '#d=1999-05-05T23:00&${Z}&v=north&g=AAAA'`); await p.waitForSelector('.form');
+    return p;
+  },
+  'подарок: днём читается, на телефоне помещается': async () => {
+    const init = dateAt(Date.UTC(2026, 6, 15, 7)), g = giftOf(1, 'Александра-Виктория Константин', 'Данияр и вся наша компания', 'Помнишь, как мы лежали на крыше и искали спутники? Тогда было холодно, но очень хорошо. Пусть таких ночей у тебя будет много. С днём рождения, дорогой друг!');
+    let last;
+    for (const o of [{ size: [1280, 800] }, { size: [390, 844], phone: true }, { size: [360, 640], phone: true }, { size: [844, 390], phone: true }]) {
+      if (last) await last.context().close();
+      const p = last = await open(`#d=2001-03-10T14:00&${Z}&v=north${g}`, { ...o, draw: true, still: true, init });
+      for (const l of ['Қаз', 'Eng', 'Рус']) {
+        await p.getByRole('button', { name: l, exact: true }).click(); await p.waitForTimeout(700);
+        const out = await sky(p, () => { const top = document.querySelector('.top').getBoundingClientRect().bottom, d = document.querySelector('.digits'), t = d?.checkVisibility() ? d.getBoundingClientRect() : null; return [...document.querySelectorAll('.unwrap section')].map((e) => { const r = e.getBoundingClientRect(), a = e.querySelector('.unwrap-acts').lastElementChild.getBoundingClientRect(); return r.top < top - 8 || r.bottom > innerHeight || r.right > innerWidth || (t && a.right > t.left && a.bottom > t.top) ? `${e.dataset.step} ${Math.round(r.top)}–${Math.round(r.bottom)}` : ''; }).filter(Boolean); });
+        ok(!out.length, `${o.size} ${l}: не помещается ${out}`);
+      }
+      const lab = await p.context().newPage(), r = await contrast(p, lab, '.brand, .lang, .unwrap [data-on] :is(h1, p)');
+      ok(r.worst >= 4.5, `${o.size}: контраст ${r.worst.toFixed(2)} у «${r.where}»`);
+      p.note = `контраст ${r.worst.toFixed(2)}`;
+    }
+    return last;
+  },
   'языки': async () => {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { still: true });
     await p.getByRole('button', { name: 'Eng' }).click();
@@ -621,6 +699,7 @@ const tests = {
     ok(!small.length, `мелкие кнопки: ${small}`);
     await toFacts(p); ok(await wide() <= 390, 'факты шире экрана');
     await sky(p, () => scrollTo(0, 0)); await p.waitForTimeout(200);
+    const more = p.locator('.more-btn[aria-expanded=false]'); if (await more.isVisible()) await more.click();
     await p.getByRole('button', { name: 'Сделать плакат' }).click(); await p.waitForTimeout(500);
     ok(await wide() <= 390, 'плакат шире экрана');
     ok(await sky(p, () => { const e = document.querySelector('.poster'); return e.scrollWidth <= 390; }), 'плакат шире экрана');

@@ -98,6 +98,19 @@ export const en: Content = {
     find: 'Show it in the sky',
     birthday: 'This is the day I was born',
   },
+  gift: {
+    act: 'Give to a friend', friend: 'Give a sky to a friend',
+    title: 'Give this sky', lead: 'Your friend opens the link and the sky turns to this night by itself. Then they see a star and your words.',
+    now: 'The sky on screen is the sky right now. Choose a date, for example your friend’s birthday.',
+    to: 'To', toPh: 'For example, Aisha', by: 'From', byPh: 'Your name', say: 'Your words', sayPh: 'A few warm words', birth: 'This is a birthday',
+    send: 'Send', preview: 'See it as your friend will', copied: 'Link copied. Now send it to your friend.', manual: 'Copy this link and send it to your friend:',
+    privacy: 'The names and the words live only inside the link. Whoever has it can read them.',
+    message: (to) => (to ? `${to}, someone gave you a sky` : 'Someone gave you a sky'),
+    cover: (to) => (to ? `${to}, someone gave you a sky` : 'Someone gave you a sky'), from: (by) => `From: ${by}`,
+    open: 'Open', back: 'Back to the gift', stay: 'Stay under this sky', yours: 'This sky is yours.',
+    night: (t, date, time, city) => `${v(t, 'This was the sky', 'This is the sky', 'This will be the sky')} on ${date}${time ? ` at ${time}` : ''} over ${city}.`,
+    day: 'It was daylight, and the Sun was hiding the stars. We took it away.',
+  },
   poster: {
     title: 'Poster',
     line: 'Your own line', linePh: 'For example, names or a place', left: (n) => `${n} left`,
@@ -112,7 +125,7 @@ export const en: Content = {
   },
   about: {
     link: 'Sources', title: 'Sources', back: 'To the sky',
-    privacy: 'We collect nothing. The date and the city stay in your browser and in the link you send.',
+    privacy: 'We collect nothing. The date, the city and the words of a gift stay in your browser and in the link you send.',
     names: 'The Kazakh star names come from articles on el.kz, inform.kz, kazpravda.kz and e\u2011history.kz. Different regions had different names for these stars, and the sources disagree in places.',
     accuracy: 'Positions are computed with the astronomy-engine library. Refraction, proper motion of stars and terrain are not included: the hills on the horizon and the clouds are drawn, and the site does not know the real weather.',
     dataTitle: 'Data and software',

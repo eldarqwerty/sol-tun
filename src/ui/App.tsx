@@ -4,8 +4,9 @@ import { altitude, apply } from '../astro/sky';
 import { utcToLocal } from '../astro/time';
 import { clock, dateWords, LANGS, CONTENT } from '../content';
 import { engine } from '../gl/engine';
+import { pack } from '../store/gift';
 import { toggleSound, useSound } from '../sound/switch';
-import { homeView, placeName, readHash, useSky, useT } from '../store/sky';
+import { homeView, placeName, readHash, unwrap, useSky, useT } from '../store/sky';
 import { Controls } from './Controls';
 import { Figures } from './Figures';
 import { Labels } from './Labels';
@@ -17,11 +18,13 @@ import { TimeReadout } from './TimeReadout';
 const Facts = lazy(() => import('./Facts').then((m) => ({ default: m.Facts })));
 const Chase = lazy(() => import('./Chase').then((m) => ({ default: m.Chase })));
 const Poster = lazy(() => import('./Poster').then((m) => ({ default: m.Poster })));
+const Give = lazy(() => import('./Give').then((m) => ({ default: m.Give })));
+const Unwrap = lazy(() => import('./Unwrap').then((m) => ({ default: m.Unwrap })));
 const About = lazy(() => import('./About').then((m) => ({ default: m.About })));
 
 export function App() {
   const t = useT();
-  const { lang, setLang, mode, set, panel, daylight, sunRemoved, ask } = useSky();
+  const { lang, setLang, mode, set, panel, daylight, sunRemoved, ask, gift, shown } = useSky();
   const sound = useSound();
   const [facts, setFacts] = useState(false);
   const jump = useRef<'' | 'title' | 'star'>('');
@@ -49,6 +52,8 @@ export function App() {
     const onHash = async () => {
       const l = await readHash(location.hash);
       if (!l) return;
+      if (l.gift) { scrollTo(0, 0); unwrap(l.moment, l.gift); return; }
+      if (useSky.getState().mode === 'open') useSky.setState({ mode: 'sky', gift: null, preview: false });
       useSky.setState({ draft: l.moment });
       const s = useSky.getState();
       s.show();
@@ -79,7 +84,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.toggleAttribute('data-lock', mode !== 'sky');
-    if (mode === 'chase' || mode === 'poster') scrollTo(0, 0);
+    if (mode !== 'sky' && mode !== 'about') scrollTo(0, 0);
   }, [mode]);
 
   const toFacts = (to: 'title' | 'star') => {
@@ -95,7 +100,7 @@ export function App() {
         <Sides />
         <Labels />
         <div className="scrim" />
-        <div className="ui" inert={mode === 'poster' || mode === 'about'}>
+        <div className="ui" inert={mode === 'poster' || mode === 'about' || mode === 'gift'}>
           <header className="top" data-solid="">
             <a className="brand" href={import.meta.env.BASE_URL} lang="kk">Сол түн</a>
             <div className="langs">
@@ -106,9 +111,10 @@ export function App() {
               <button type="button" className="lang about-link" onClick={() => set({ mode: 'about' })}>{t.about.link}</button>
             </div>
           </header>
-          {mode !== 'chase' && <SkyForm onStar={() => toFacts('star')} />}
+          {mode !== 'chase' && mode !== 'open' && <SkyForm onStar={() => toFacts('star')} />}
+          <Suspense fallback={null}>{mode === 'open' && gift && <Unwrap key={`${shown.utc} ${pack(gift)}`} />}</Suspense>
           <div className="bottom">
-            {ask !== 'ask' && <Controls onFacts={() => toFacts('title')} />}
+            {ask !== 'ask' && mode !== 'open' && <Controls onFacts={() => toFacts('title')} />}
             <TimeReadout />
           </div>
           <Summary />
@@ -117,6 +123,7 @@ export function App() {
           {mode === 'chase' && <Chase />}
           {mode === 'poster' && <Poster />}
           {mode === 'about' && <About />}
+          {mode === 'gift' && <Give />}
         </Suspense>
         <Suspense fallback={null}>{facts && (mode === 'sky' || mode === 'about') && <Facts onReady={() => { if (jump.current) { scrollToFacts(jump.current); jump.current = ''; } }} />}</Suspense>
       </main>

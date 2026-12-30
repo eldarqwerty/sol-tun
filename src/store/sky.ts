@@ -6,6 +6,7 @@ import { CONTENT, LANGS, type Lang } from '../content';
 import type { Tense } from '../content/ru';
 import { wrap360 } from '../astro/project';
 import { engine, type ViewName } from '../gl/engine';
+import { EMPTY, unpack, type Gift } from './gift';
 
 export interface Place {
   lat: number; lon: number; tz: string;
@@ -17,7 +18,8 @@ export interface Place {
 export interface Moment { place: Place; local: LocalTime; approx: boolean }
 export interface Shown extends Moment { utc: number; gap: boolean }
 export type Panel = null | 'date' | 'time' | 'city';
-export type Mode = 'sky' | 'chase' | 'poster' | 'about';
+/** gift: собираем подарок, open: открываем чужой. */
+export type Mode = 'sky' | 'chase' | 'poster' | 'about' | 'gift' | 'open';
 
 export const ZHEZKAZGAN: Place = {
   lat: 47.783, lon: 67.767, tz: 'Asia/Qyzylorda', name: 'Жезказган',
@@ -45,6 +47,13 @@ interface State {
   birthday: boolean;
   /** Показана настоящая минута, а не выбранная. */
   live: boolean;
+  /** Подарок, который открывают, и смотрит ли его сам даритель. */
+  gift: Gift | null;
+  preview: boolean;
+  /** Что уже написано в форме подарка. */
+  draftGift: Gift;
+  /** Дату выбирают для подарка: покажем ночь и вернёмся к форме. */
+  giving: boolean;
   /** Сейчас на экране день: от этого зависят подпись и кнопка. */
   daylight: boolean;
   /** Полный рендер на WebGL2; без него нет следов. */
@@ -105,6 +114,10 @@ export const useSky = create<State>((set, get) => ({
   touched: false,
   birthday: false,
   live: true,
+  gift: null,
+  preview: false,
+  draftGift: EMPTY,
+  giving: false,
   daylight: false,
   full: true,
   set,
@@ -114,20 +127,24 @@ export const useSky = create<State>((set, get) => ({
   },
   edit: (p) => set({ draft: { ...get().draft, ...p } }),
   show: () => {
-    const shown = resolve(get().draft), { ask, birthday, shown: old } = get();
+    const shown = resolve(get().draft), { ask, birthday, shown: old, giving } = get();
     // Ночь рождения остаётся ею, пока не сменили день: время и город можно уточнять.
-    const born = ask === 'born' || (birthday && sameDay(old.local, shown.local));
+    const born = !giving && (ask === 'born' || (birthday && sameDay(old.local, shown.local)));
     set({ shown, draft: shown, started: true, ask: null, panel: null, reveal: 0, sunRemoved: false, birthday: born, live: false });
     engine.setCover(false);
     aim(shown, get().view);
     writeHash(shown, get().view, null);
-    engine.spinTo(shown.utc, shown.place.lat, shown.place.lon, revealNames);
+    engine.spinTo(shown.utc, shown.place.lat, shown.place.lon, () => {
+      revealNames();
+      // Дать взглянуть на ночь и вернуться к подарку.
+      if (giving) window.setTimeout(() => { const s = get(); if (s.giving && s.mode === 'sky' && !s.panel && s.shown === shown) set({ mode: 'gift', giving: false }); }, 1600);
+    });
   },
   showNow: (quiet) => {
     if (quiet && get().ask) { engine.turnTo(Date.now(), 1100, () => engine.goLive()); return; }
     const { shown: old, view, live, ask, sunRemoved } = get(), shown = present(old.place);
     const gap = Math.abs(engine.utc - shown.utc), far = gap > 26 * 3600000;
-    set({ shown, draft: shown, started: true, ask: null, panel: null, sunRemoved: false, birthday: false, live: true, ...(far && { reveal: 0 }) });
+    set({ shown, draft: shown, started: true, ask: null, panel: null, sunRemoved: false, birthday: false, live: true, giving: false, ...(far && { reveal: 0 }) });
     if (sunRemoved) engine.setCover(false);
     // С первого экрана уходим на то же самое небо: ни поворота, ни прыжка.
     if (live && ask && engine.live) { writeHash(shown, view, get().az); return; }
@@ -189,9 +206,10 @@ function look() {
   const { view } = useSky.getState(), s = sun;
   if (view === 'zenith' || !s) { engine.setView(view); return; }
   engine.view = view;
-  // Солнце держим справа от текста.
-  engine.lookAt((w, h) => engine.gaze(s.az - (w < h * 0.85 ? 0 : 42), Math.max(36, s.alt - 30), w, h));
+  beside(s.az, s.alt);
 }
+/** Светило держим справа от текста. */
+export const beside = (az: number, alt: number) => engine.lookAt((w, h) => engine.gaze(az - (w < h * 0.85 ? 0 : 42), Math.max(36, alt - 30), w, h));
 /** Вернуть взгляд после фактов, плаката или погони. */
 export function restoreView() {
   const s = useSky.getState();
@@ -256,7 +274,7 @@ export async function tzAt(lat: number, lon: number): Promise<string> {
   return lookup(lat, lon);
 }
 
-export async function readHash(hash: string): Promise<{ moment: Moment; view: ViewName; az: number | null } | null> {
+export async function readHash(hash: string): Promise<{ moment: Moment; view: ViewName; az: number | null; gift: Gift | null } | null> {
   const q = new URLSearchParams(hash.replace(/^#/, ''));
   const local = parseIso(q.get('d') ?? ''), at = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(q.get('at') ?? '');
   if (!local || !at) return null;
@@ -266,14 +284,53 @@ export async function readHash(hash: string): Promise<{ moment: Moment; view: Vi
   const place: Place = { lat, lon, tz: await tzAt(lat, lon), name: name || coordText(lat, lon), bare: !name };
   if (tzEqualsHome(lat, lon)) place.names = ZHEZKAZGAN.names;
   const view: ViewName = v === 'zenith' ? 'zenith' : homeView(place);
-  return { moment: { place, local, approx: q.get('t') === 'approx' }, view, az: parseAz(q.get('az')) };
+  return { moment: { place, local, approx: q.get('t') === 'approx' }, view, az: parseAz(q.get('az')), gift: unpack(q.get('g')) };
 }
 const tzEqualsHome = (lat: number, lon: number) => Math.abs(lat - ZHEZKAZGAN.lat) < 0.01 && Math.abs(lon - ZHEZKAZGAN.lon) < 0.01;
 export const coordText = (lat: number, lon: number) => `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
 
+/** Открыть подарок. Начинаем с неба этой минуты над тем же местом, та ночь придёт по нажатию. */
+export function unwrap(moment: Moment, gift: Gift, preview = false) {
+  const shown = resolve(moment);
+  clearTimeout(revealTimer); clearTimeout(sunTimer);
+  sun = null;
+  engine.look = null;
+  engine.setCover(false);
+  engine.lat = shown.place.lat; engine.lon = shown.place.lon;
+  useSky.setState({ shown, draft: shown, gift, preview, mode: 'open', view: homeView(shown.place), az: null, started: true, ask: null, panel: null, reveal: 0, sunRemoved: false, live: false, giving: false, birthday: preview ? useSky.getState().birthday : gift.birth });
+  engine.setView(homeView(shown.place), true);
+  engine.goLive();
+}
+/** Подарок открыт: остаться под этим небом, подарить своё или вернуться к форме. */
+export function endGift(to: 'stay' | 'give' | 'back') {
+  const { shown } = useSky.getState();
+  useSky.setState({ gift: null, preview: false, mode: to === 'back' ? 'gift' : 'sky' });
+  aim(shown, homeView(shown.place));
+  // Днём Солнце уже убрано: оставляем друга под теми же звёздами.
+  if (to !== 'back' && dayAt(shown)) {
+    sun = null;
+    engine.setView(homeView(shown.place));
+    useSky.setState({ sunRemoved: true });
+  } else engine.setCover(false);
+  engine.setTime(shown.utc);
+  revealNames();
+  writeHash(shown, homeView(shown.place), null);
+  if (to === 'give') startGift();
+}
+/** Выбрать дату для подарка. keep: уточняем уже выбранную ночь, час не трогаем. */
+export function startGift(keep = false) {
+  const { shown } = useSky.getState();
+  scrollTo(0, 0);
+  useSky.setState({ mode: 'sky', giving: true, panel: 'date', draft: keep ? shown : { ...shown, approx: false, local: { ...shown.local, h: 23, mi: 0 } } });
+}
+
 /** Старт: ссылка или небо этой минуты. */
 export async function boot() {
   const link = location.hash ? await readHash(location.hash) : null;
+  if (link?.gift) {
+    unwrap(link.moment, link.gift);
+    return;
+  }
   if (link) {
     const shown = resolve(link.moment), az = link.az === null ? null : chosen(link.az, shown);
     useSky.setState({ shown, draft: shown, view: link.view, az, started: true, reveal: 0, sunRemoved: false, live: false });

@@ -21,7 +21,7 @@ export function Stage() {
     const over = (e: PointerEvent) => useSky.getState().mode === 'sky' && engine.onGround(e.clientX, e.clientY);
     let pinch = 0, start = { x: 0, y: 0, t: 0 }, moved = 0;
     const pos = (e: { clientX: number; clientY: number }) => ({ x: e.clientX, y: e.clientY });
-    const busy = () => { const s = useSky.getState(); return s.mode === 'poster' || s.mode === 'about'; };
+    const busy = () => { const s = useSky.getState(); return s.mode !== 'sky' && s.mode !== 'chase'; };
 
     const down = (e: PointerEvent) => {
       if (busy() || (e.pointerType === 'mouse' && e.button !== 0)) return;

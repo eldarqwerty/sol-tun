@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { findYourStar, yearsSince } from '../astro/yourStar';
 import { clock, dateWords } from '../content';
-import { dayAt, placeName, sameDay, sameMoment, tenseOf, useSky, useT, type Panel } from '../store/sky';
+import { dayAt, placeName, sameDay, sameMoment, startGift, tenseOf, useSky, useT, type Panel } from '../store/sky';
 import { engine } from '../gl/engine';
 
 const DatePicker = lazy(() => import('./DatePicker').then((m) => ({ default: m.DatePicker })));
@@ -112,6 +112,7 @@ export function SkyForm({ onStar }: { onStar: () => void }) {
         <div className="under" data-solid="">
           <button type="button" className="cta" data-form="date" onClick={open('date')}>{t.ask.pick}</button>
           <button type="button" className="link" onClick={() => showNow()}>{t.ask.today}</button>
+          <button type="button" className="link" onClick={() => startGift()}>{t.gift.friend}</button>
         </div>
       )}
       {!panel && ask !== 'ask' && (

@@ -36,9 +36,10 @@ export function Controls({ onFacts }: { onFacts: () => void }) {
     <nav className="controls" data-solid="" data-more={more || undefined} aria-label={t.aria.sky.split('.')[0]}>
       <button type="button" className="act act-main" aria-pressed={lying} onClick={() => setView(lying ? homeView(shown.place) : 'zenith')}>{lying ? t.actions.stand : t.actions.lie}</button>
       {shown.place.lat > 0 && <button type="button" className="act act-main" onClick={() => set({ mode: 'chase' })}>{t.actions.chase}</button>}
-      <button type="button" className="act act-main" onClick={() => set({ mode: 'poster' })}>{t.actions.poster}</button>
+      <button type="button" className="act act-main" onClick={() => set({ mode: 'gift' })}>{t.gift.act}</button>
       <button ref={moreBtn} type="button" className="act more-btn" aria-expanded={more} aria-controls="more-acts" onClick={() => setMore(!more)}>{t.actions.more}</button>
       <div id="more-acts" className="more">
+        <button type="button" className="act" onClick={() => set({ mode: 'poster' })}>{t.actions.poster}</button>
         {full && (
           <span className="trails" data-open={trails || undefined}>
             <button type="button" className="act" aria-expanded={trails} aria-controls="trail-range" onClick={() => {

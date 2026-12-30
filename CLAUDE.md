@@ -17,6 +17,7 @@ Vite, React 19, TypeScript strict, WebGL2 без библиотек, astronomy-e
 - `src/store/sky.ts` состояние интерфейса, куда смотрит человек и адрес после `#`
 - `src/sound` звук степи: `switch.ts` выключатель (в первой загрузке), `steppe.ts` слушает небо, `synth.ts` ветер, сверчки и струна, `tune.ts` наигрыш домбры, `season.ts` когда поют сверчки, `levels.ts` все громкости. До нажатия `AudioContext` не создаётся
 - `src/content` тексты на трёх языках и казахские имена
+- Подарок: `src/store/gift.ts` текст в ссылке (`g=`), `src/ui/Give.tsx` форма, `src/ui/Unwrap.tsx` открытие, оба файла ленивые
 - `src/ui` React. Всё, что движется вместе с небом, обновляется из `engine.onFrame`, а не через состояние React
 
 ## Токены

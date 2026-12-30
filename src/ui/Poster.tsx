@@ -12,15 +12,13 @@ import { drawScene, fontsFor, measure, milkyMap, toBlob } from '../poster/render
 import { buildScene, type Scene } from '../poster/scene';
 import type { Vec3 } from '../astro/sky';
 import { engine } from '../gl/engine';
+import { count, cut } from '../lib/letters';
 import { placeName, restoreView, useSky, useT } from '../store/sky';
 
 gsap.registerPlugin(Flip, CustomEase);
 CustomEase.create('land', '0.22,1,0.36,1');
 
 const SHEET = 1414.33, STORY = 1777.78, MAX = 60;
-const letters = new Intl.Segmenter();
-const count = (s: string) => [...letters.segment(s)].length;
-const cut = (s: string) => [...letters.segment(s.replace(/[\r\n]+/g, ' '))].slice(0, MAX).map((x) => x.segment).join('');
 
 /** Плакат: небо сжимается в круг и ложится на лист. */
 export function Poster() {
@@ -153,7 +151,7 @@ export function Poster() {
           <h2 id="poster-title">{t.poster.title}</h2>
           <div className="own picker">
             <label htmlFor="own-line">{t.poster.line}</label>
-            <input id="own-line" type="text" value={line} placeholder={t.poster.linePh} autoComplete="off" onChange={(e) => setLine(cut(e.target.value))} aria-describedby="own-left" />
+            <input id="own-line" type="text" value={line} placeholder={t.poster.linePh} autoComplete="off" onChange={(e) => setLine(cut(e.target.value.replace(/[\r\n]+/g, ' '), MAX))} aria-describedby="own-left" />
             <span id="own-left" className="hintline">{line ? t.poster.left(left) : ''}</span>
           </div>
           <div className="ticks">
