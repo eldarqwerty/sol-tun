@@ -69,9 +69,21 @@ void main() {
 /** Степь рисуется последней и закрывает всё, что ниже горизонта. */
 export const GROUND_FS = `${HEAD}${PROJECT}${OKLAB}${GROUND_GLSL}
 uniform vec3 uZenith, uHorizon;
-uniform float uDay;
+uniform float uDay, uSnow, uTree;
 out vec4 o;
 const float DEG = 57.29577951;
+float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.31); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+/** Снег у гребня светлый, ниже уходит в синюю тень: там лежат слова. */
+vec3 snowAt(float deg, float px, vec3 air) {
+  float down = max(deg, 0.0) / px / uRes.y; // доля экрана под гребнем
+  vec3 crest = mix(mix(vec3(0.50, 0.57, 0.75), air, 0.2), mix(vec3(0.97, 0.98, 1.0), air, 0.1), uDay);
+  vec3 deep = mix(vec3(0.150, 0.180, 0.285), vec3(0.265, 0.365, 0.555), uDay);
+  return mix(deep, crest, 0.85 * exp(-down / 0.02) + 0.15 * exp(-down / 0.045));
+}
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
   vec3 h = toSky(p);
@@ -100,9 +112,17 @@ void main() {
 
   vec3 nearCol = mix(steppe, air, 0.16 * exp(-max(d, 0.0) / 1.6));
   vec3 farCol = mix(steppe, air, 0.42);
+  if (uSnow > 0.0) {
+    // Бугры лежат на земле, поэтому поворачиваются вместе со степью.
+    vec2 q = h.xy / max(-h.z, 0.02);
+    float drift = (noise(q * 0.9) + 0.5 * noise(q * 2.3 + 7.0) - 0.75) * smoothstep(0.05, 0.3, -h.z);
+    nearCol = mix(nearCol, snowAt(d, px, air) * (1.0 + 0.13 * drift), uSnow);
+    farCol = mix(farCol, mix(snowAt(0.0, px, air), air, 0.45), uSnow);
+  }
   vec3 col = mix(farCol, nearCol, base);
   float a = max(far, base);
   vec3 yc = mix(steppe, air, 0.05);
+  yc = mix(yc, snowAt(0.0, px, air), uSnow * dome * smoothstep(0.78, 0.98, u.y));
   col = mix(col, yc, yurt);
   a = max(a, yurt);
 
@@ -112,5 +132,30 @@ void main() {
   vec2 g = u - vec2(0.0, 0.15);
   float spill = exp(-dot(g * vec2(0.9, 1.5), g * vec2(0.9, 1.5)) * 0.9) * (1.0 - door);
   col += vec3(0.95, 0.62, 0.30) * spill * 0.16 * lamp * a;
+
+  // Ёлка: три яруса, на лапах снег, огоньки горят ровно.
+  if (uTree > 0.0) {
+    vec2 t = vec2(near180(az, TREE_AZ) * cos(alt / DEG), alt - groundHeight(TREE_AZ) * hill) / YURT_SIZE;
+    float y = (t.y - 0.3) / (TREE_TALL - 0.3), tier = fract(y * 3.0);
+    float w = 1.05 * (1.0 - y) * (1.12 - 0.5 * tier) + 0.02;
+    float body = (1.0 - smoothstep(w - e, w + e, abs(t.x))) * smoothstep(-e, e, t.y - 0.3) * (1.0 - smoothstep(1.0, 1.02, y));
+    float trunk = (1.0 - smoothstep(0.1, 0.1 + e, abs(t.x))) * smoothstep(-0.3, -0.2, t.y) * (1.0 - step(0.35, t.y));
+    vec3 tc = mix(vec3(0.035, 0.085, 0.11), vec3(0.07, 0.20, 0.17), uDay);
+    tc = mix(tc, snowAt(0.0, px, air), uSnow * 0.75 * smoothstep(0.55, 1.0, abs(t.x) / w) * smoothstep(0.75, 0.2, tier));
+    float ta = max(body, trunk) * uTree;
+    col = mix(col, tc, ta);
+    a = max(a, ta);
+    const vec2 LIGHTS[8] = vec2[8](vec2(-0.55, 0.55), vec2(0.05, 0.72), vec2(0.6, 0.5), vec2(-0.32, 1.25), vec2(0.35, 1.38), vec2(-0.12, 1.75), vec2(0.18, 2.12), vec2(0.0, 2.95));
+    float rays = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float r = i == 7 ? 0.17 : 0.1, l = length(t - LIGHTS[i]);
+      float on = (1.0 - smoothstep(r - e * 0.5, r + e * 0.9, l)) * uTree;
+      vec3 lc = i == 7 || i % 2 == 0 ? vec3(1.0, 0.83, 0.55) : vec3(0.95, 0.47, 0.38);
+      col = mix(col, lc, on);
+      a = max(a, on);
+      rays += exp(-l * l * 5.0);
+    }
+    col += vec3(0.95, 0.62, 0.30) * min(rays, 1.5) * 0.12 * lamp * a * uTree;
+  }
   o = vec4(col * a, a);
 }`;

@@ -229,6 +229,8 @@ export class GLRenderer implements Renderer {
     gl.uniform3fv(q.u.uZenith, f.zenith);
     gl.uniform3fv(q.u.uHorizon, f.horizon);
     gl.uniform1f(q.u.uDay, smooth(-8, 3, f.colorAlt));
+    gl.uniform1f(q.u.uSnow, f.snow);
+    gl.uniform1f(q.u.uTree, f.tree);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

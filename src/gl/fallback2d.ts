@@ -2,7 +2,7 @@ import { altitude, apply, clamp, fromAltAz, smooth, type Vec3 } from '../astro/s
 import { project, unproject } from '../astro/project';
 import { fromOklab, hexToRgb, mixLab, rgbToHex, starColor, zenithShare } from '../astro/skyColor';
 import { discRadius, PLANET_LOOK, planetSize, type Frame, type Renderer } from './frame';
-import { groundHeight, YURT, yurtOutline } from './ground';
+import { groundHeight, TREE, YURT, yurtOutline } from './ground';
 import { moonAngle } from './renderer';
 
 /** Тот же вид без WebGL2: небо, звёзды, Луна, Солнце, степь. Без следов и Млечного Пути. */
@@ -91,18 +91,31 @@ export class Canvas2DRenderer implements Renderer {
     }
 
     g.globalAlpha = 1;
-    g.fillStyle = rgbToHex(hexToRgb('#060A1C'));
+    const dark = hexToRgb('#060A1C'), day = smooth(-8, 3, f.colorAlt), rgb = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t) as [number, number, number];
+    const crest = rgbToHex(rgb(dark, rgb([0.45, 0.52, 0.72], [0.95, 0.97, 1], day), f.snow)), deep = rgbToHex(rgb(dark, rgb([0.15, 0.18, 0.285], [0.265, 0.365, 0.555], day), f.snow));
+    g.fillStyle = deep;
     g.beginPath();
     const az0 = (Math.atan2(-proj.F[1], proj.F[0]) * 180) / Math.PI;
     const span = wide ? 180 : 100;
+    const ridge = new Path2D();
     let first = true;
     for (let a = -span; a <= span; a += 1) {
       const h: Vec3 = fromAltAz(groundHeight(az0 + a), az0 + a), p = project(proj, h);
-      if (first) g.moveTo(p.x, p.y); else g.lineTo(p.x, p.y);
+      if (first) { g.moveTo(p.x, p.y); ridge.moveTo(p.x, p.y); } else { g.lineTo(p.x, p.y); ridge.lineTo(p.x, p.y); }
       first = false;
     }
     if (wide) { g.closePath(); g.rect(f.width + 10, -10, -f.width - 20, f.height + 20); g.fill('evenodd'); }
     else { g.lineTo(f.width + 4000, f.height + 4000); g.lineTo(-4000, f.height + 4000); g.closePath(); g.fill(); }
+    // Белая кромка снега: от гребня вниз она тает.
+    if (f.snow > 0) {
+      g.save();
+      g.clip(wide ? 'evenodd' : 'nonzero');
+      g.strokeStyle = crest;
+      g.globalAlpha = 0.16;
+      for (const w of [44, 34, 26, 19, 13, 8, 4]) { g.lineWidth = w; g.stroke(ridge); }
+      g.restore();
+    }
+    g.fillStyle = rgbToHex(dark);
     g.beginPath();
     yurtOutline().forEach(([x, y], i) => {
       const p = project(proj, fromAltAz(groundHeight(YURT.az) + y * YURT.size, YURT.az + x * YURT.size));
@@ -112,6 +125,16 @@ export class Canvas2DRenderer implements Renderer {
     const d = project(proj, fromAltAz(groundHeight(YURT.az) + 0.2 * YURT.size, YURT.az));
     g.fillStyle = '#F2C98A';
     g.fillRect(d.x - 1.5, d.y - 2, 3, 5);
+    if (f.tree > 0) {
+      const at = (x: number, y: number) => project(proj, fromAltAz(groundHeight(TREE.az) + y * YURT.size, TREE.az + x * YURT.size));
+      g.globalAlpha = f.tree;
+      g.fillStyle = '#0B2024';
+      g.beginPath();
+      [[-1, 0], [0, TREE.tall], [1, 0]].forEach(([x, y], i) => { const p = at(x, y); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); });
+      g.fill();
+      [[-0.5, 0.5], [0.45, 0.6], [-0.2, 1.2], [0.25, 1.6], [0, TREE.tall]].forEach(([x, y], i) => { const p = at(x, y); g.fillStyle = i % 2 ? '#E9705C' : '#F2C98A'; g.fillRect(p.x - 1, p.y - 1, 2, 2); });
+      g.globalAlpha = 1;
+    }
   }
 }
 

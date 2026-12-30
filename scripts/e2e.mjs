@@ -682,6 +682,31 @@ const tests = {
     }
     return last;
   },
+  'снег: слова на нём читаются, летом его нет': async () => {
+    let low = 99, last;
+    for (const size of [[1280, 800], [390, 844]]) {
+      if (last) await last.context().close();
+      const p = last = await open(`#d=2026-12-31T12:00&${Z}&v=north`, { draw: true, still: true, size, phone: size[0] < 500 }), lab = await p.context().newPage();
+      for (const h of ['23:00', '08:40', '12:00', '17:20']) for (const az of ['', '&az=0']) {
+        await sky(p, `location.hash = '#d=2026-12-31T${h}&${Z}&v=north${az}'`); await p.waitForTimeout(650);
+        ok(await sky(p, () => window.__sky.frame.snow > 0.95 && window.__sky.frame.tree === 1), 'нет снега или ёлки');
+        const r = await contrast(p, lab, size[0] < 500 ? '.s-pre, .s-date, .s-line, .s-line .word, .under .note, .hint, .act, .side' : '.hint, .act, .side');
+        low = Math.min(low, r.worst); ok(r.worst >= 4.5, `${size} ${h}${az}: контраст ${r.worst.toFixed(2)} у «${r.where}»`);
+      }
+      await sky(p, `location.hash = '#d=2026-07-15T23:00&${Z}&v=north'`); await p.waitForTimeout(500);
+      ok(await sky(p, () => window.__sky.frame.snow === 0 && window.__sky.frame.tree === 0), 'снег в июле');
+    }
+    last.note = `худший контраст ${low.toFixed(2)}`;
+    return last;
+  },
+  'Луна: «посмотри сейчас» только когда она на небе': async () => {
+    // Последняя четверть над Жезказганом: в 5 утра Луна высоко, в 5 вечера под горизонтом.
+    const at = async (utc, hash = '') => { const p = await open(hash, { still: true, init: dateAt(utc) }); if (!hash) await p.getByRole('button', { name: 'Посмотреть небо сейчас' }).click(); await toFacts(p); return p; };
+    const p = await at(Date.UTC(2026, 11, 31, 0)), look = (q) => q.locator('[data-look]').allTextContents();
+    ok(/^\(Можешь посмотреть прямо сейчас: она на .+\.\)$/.test((await look(p))[0] ?? ''), `подсказка: ${await look(p)}`);
+    for (const q of [await at(Date.UTC(2026, 11, 31, 12)), await at(Date.UTC(2026, 11, 31, 0), `#d=1996-08-01T01:00&${Z}&v=north`)]) { ok(!(await look(q)).length, `лишняя подсказка: ${await look(q)}`); p.errors.push(...q.errors); await q.context().close(); }
+    return p;
+  },
   'языки': async () => {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { still: true });
     await p.getByRole('button', { name: 'Eng' }).click();

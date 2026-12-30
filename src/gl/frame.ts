@@ -28,6 +28,8 @@ export interface Frame {
   /** Облака: сила 0..1, сколько проплыли и где за ними текст. */
   cloud: number; wind: [number, number]; quiet: number[]; warm: RGB;
   milky: number;
+  /** Снег на степи и ёлка у юрты, 0..1. */
+  snow: number; tree: number;
   seconds: number;
 }
 

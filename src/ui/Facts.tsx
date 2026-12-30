@@ -32,7 +32,7 @@ export function Facts({ onReady }: { onReady: () => void }) {
 
     out.push({
       id: 'moon', art: <MoonArt lit={phase.lit} waxing={phase.name.startsWith('wax') || phase.name === 'firstQuarter'} />, look: moon.alt > 2 ? [moon.az, moon.alt] : undefined,
-      body: <><p className="fact-big">{t.facts.moon(tense, phase.name, Math.round(phase.lit * 100))}</p>{moon.alt < 0 && <p className="fact-more">{t.facts.moonDown(tense)}</p>}</>,
+      body: <><p className="fact-big">{t.facts.moon(tense, phase.name, Math.round(phase.lit * 100))}</p>{tense === 'now' && moon.alt > 5 && phase.lit > (sunAlt > -3 ? 0.25 : 0.03) && <p className="fact-more" data-look="">{t.facts.moonLook(dir(moon.az))}</p>}{moon.alt < 0 && <p className="fact-more">{t.facts.moonDown(tense)}</p>}</>,
     });
     out.push({
       id: 'planets', art: <PlanetArt list={planets.map((p) => p.id)} />, look: planets[0] ? [planets[0].az, planets[0].alt] : undefined,

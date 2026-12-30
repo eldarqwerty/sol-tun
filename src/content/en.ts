@@ -66,6 +66,7 @@ export const en: Content = {
   facts: {
     title: (t) => v(t, 'What happened that night', 'What is happening now', 'What will happen that night'),
     moon: (t, p, pct) => `The Moon ${v(t, 'was', 'is', 'will be')} ${phases[p]}, ${pct}% lit.`,
+    moonLook: (dir) => `(You can look right now: it is ${dir}.)`,
     moonDown: (t) => v(t, 'At that minute it was below the horizon.', 'It is below the horizon now.', 'At that minute it will be below the horizon.'),
     planet: (t, p, dir, low) => `${planets[p]} ${v(t, 'stood', 'stands', 'will stand')} ${dir}${low ? ', low over the steppe' : ''}.`,
     noPlanets: (t) => v(t, 'No planets were visible at that minute.', 'No planets are visible now.', 'No planets will be visible at that minute.'),
@@ -127,7 +128,7 @@ export const en: Content = {
     link: 'Sources', title: 'Sources', back: 'To the sky',
     privacy: 'We collect nothing. The date, the city and the words of a gift stay in your browser and in the link you send.',
     names: 'The Kazakh star names come from articles on el.kz, inform.kz, kazpravda.kz and e\u2011history.kz. Different regions had different names for these stars, and the sources disagree in places.',
-    accuracy: 'Positions are computed with the astronomy-engine library. Refraction, proper motion of stars and terrain are not included: the hills on the horizon and the clouds are drawn, and the site does not know the real weather.',
+    accuracy: 'Positions are computed with the astronomy-engine library. Refraction, proper motion of stars and terrain are not included: the hills on the horizon, the clouds, the snow and the New Year tree are drawn, and the site does not know the real weather.',
     dataTitle: 'Data and software',
     data: [
       ['Stars, names, lines, Milky Way', 'd3-celestial by Olaf Frohn, BSD-3-Clause', 'https://github.com/ofrohn/d3-celestial'],

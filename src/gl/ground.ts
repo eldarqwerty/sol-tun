@@ -6,6 +6,9 @@ export const HILLS: [number, number, number][] = [[318, 13, 4.2], [338, 8, 1.7],
 /** Юрта: азимут и половина ширины в градусах. */
 export const YURT = { az: 347.5, size: 1.15 };
 
+/** Ёлка под Новый год: азимут, высота в тех же долях, что у юрты. */
+export const TREE = { az: 351.2, tall: 2.9 };
+
 const near = (a: number, b: number) => ((a - b + 540) % 360) - 180;
 
 export function groundHeight(az: number): number {
@@ -29,6 +32,8 @@ float farHeight(float az) {
 }
 const float YURT_AZ = ${f(YURT.az)};
 const float YURT_SIZE = ${f(YURT.size)};
+const float TREE_AZ = ${f(TREE.az)};
+const float TREE_TALL = ${f(TREE.tall)};
 `;
 
 /** Контур юрты в долях половины ширины: x вправо, y вверх. */

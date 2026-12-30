@@ -7,6 +7,7 @@ import {
 import { mixLab, skyLab, type RGB } from '../astro/skyColor';
 import { SEED_STARS } from '../content/starSeeds';
 import type { Frame, Renderer } from './frame';
+import { newYear, snowCover } from '../astro/winter';
 import { groundHeight } from './ground';
 import { GLRenderer } from './renderer';
 
@@ -510,6 +511,7 @@ export class SkyEngine {
     this.utc = start;
     this.residual = rest;
     this.colorShift = { from: fromAlt, t: 0 };
+    this.wasWinter = { snow: this.frame?.snow ?? 0, tree: this.frame?.tree ?? 0 };
     this.tween('time', 2500, (t) => {
       this.utc = mix(start, utc, heavy(t));
       this.residual = t < 1 ? slerp(rest, [0, 0, 0, 1], smooth(0, 0.7, t)) : null;
@@ -518,6 +520,9 @@ export class SkyEngine {
       if (t >= 1) { this.utc = utc; this.holdUntil = performance.now() + HOLD; }
     }, done);
   }
+
+  /** Каким был снег до перехода: новый проступает вместе с новым небом. */
+  private wasWinter = { snow: 0, tree: 0 };
 
   get spinning() { return this.residual !== null; }
   get running() { return this.tweens.has('time'); }
@@ -655,6 +660,7 @@ export class SkyEngine {
     const hours = this.utc / HOUR, breeze = this.reduced ? 0 : (now / 1000) * BREEZE;
     const blown = (k: number) => (((hours * WIND + breeze) * k) % 256 + 256) % 256;
     const moving = this.easeQuiet() && cloud > 0;
+    const turned = this.colorShift?.t ?? 1;
     const f: Frame = {
       width: this.w, height: this.h, dpr: this.dpr,
       proj: this.projection(), zoom: this.zoom,
@@ -668,6 +674,7 @@ export class SkyEngine {
       bodyAlpha: this.bodyAlpha,
       cloud, wind: [blown(1), blown(0.35)], quiet: this.quiet, warm: mixLab(DAWN, NOON, smooth(-1, 7, color)),
       milky: smooth(4.3, 5.9, limit) * 1.05,
+      snow: mix(this.wasWinter.snow, snowCover(this.utc, this.lat), turned), tree: mix(this.wasWinter.tree, newYear(this.utc), turned),
       seconds: this.reduced ? 0 : now / 1000,
     };
     this.frame = f;

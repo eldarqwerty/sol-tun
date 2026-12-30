@@ -68,7 +68,7 @@ export function Sides() {
         push[i] = Number.isNaN(push[i]) ? want : push[i] + (want - push[i]) * (engine.reduced ? 1 : ease);
         if (Math.abs(want - push[i]) > 0.5) engine.invalidate(); else push[i] = want;
         const x = own + push[i], half = s.w / 2 - PAD, h = sizes[i][1];
-        let y = Math.max(edge(f, x - half), edge(f, x), edge(f, x + half)) + DROP;
+        let y = Math.max(edge(f, x - half), edge(f, x), edge(f, x + half)) + DROP + 14 * f.snow; // под снегом кромка белая: слова ниже неё
         if (!engine.portrait) for (const r of solid) if (x + half > r.left && x - half < r.right && y + h > r.top && y < r.bottom + 12) y = r.bottom + 12;
         els[i].style.transform = `translate3d(${(x - s.w / 2).toFixed(1)}px,${(y + h / 2 - HALF).toFixed(1)}px,0)`;
         sideBoxes.push([x - half, y, x + half, y + h]);

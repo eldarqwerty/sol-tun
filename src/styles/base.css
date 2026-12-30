@@ -53,7 +53,7 @@ main[data-day] .compass { text-shadow: 0 0 6px var(--steppe), 0 0 2px var(--step
 .sides[data-on] { opacity: clamp(0, 1 - var(--lift) * 2.2, 1); visibility: visible; }
 :root[data-low] .sides { visibility: hidden; }
 .side { position: absolute; left: 0; top: 0; min-width: 44px; height: 44px; padding: 0 8px; font-size: 17px; line-height: 1.1; white-space: nowrap; color: var(--soft); pointer-events: auto; transition: color var(--fast) ease; }
-.side span { display: inline-block; }
+.side span { display: inline-block; text-shadow: 0 0 16px rgb(6 10 28 / .9), 0 0 8px rgb(6 10 28 / .95), 0 0 4px rgb(6 10 28 / .85); }
 .side[aria-current] { color: var(--star); }
 .side:focus-visible { outline-offset: -5px; }
 .hover-tag { position: absolute; left: 0; top: 0; white-space: nowrap; display: grid; line-height: 1.25; font-size: 17px; text-shadow: 0 0 6px var(--steppe), 0 0 2px var(--steppe); }
