@@ -155,6 +155,11 @@ export class GLRenderer implements Renderer {
     gl.uniform1f(q.u.uAround, f.sunAlt > -6 ? smooth(0.02, 0.3, f.cover) : 0);
     gl.uniform1f(q.u.uSunGlow, smooth(-4, 4, f.sunAlt) * (1 - smooth(0, 0.4, f.cover)) * f.bodyAlpha);
     gl.uniform1f(q.u.uMoonGlow, smooth(-2, 6, f.moonAlt) * f.bodies.moonLit * night * f.bodyAlpha);
+    gl.uniform1f(q.u.uCloud, f.cloud);
+    gl.uniform2fv(q.u.uWind, f.wind);
+    gl.uniform3fv(q.u.uWarm, f.warm);
+    gl.uniform4fv(q.u['uQuiet[0]'], f.quiet.map((v) => v * f.dpr));
+    gl.uniform1f(q.u.uSoft, Math.min(170, f.width * 0.2, f.height * 0.2) * f.dpr);
     gl.uniform1f(q.u.uMilky, this.hasMilky ? f.milky : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 

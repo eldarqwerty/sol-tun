@@ -25,6 +25,8 @@ export interface Frame {
   /** Смаз от быстрого вращения, градусы со знаком. */
   blur: number;
   bodyAlpha: number;
+  /** Облака: сила 0..1, сколько проплыли и где им расступиться. */
+  cloud: number; wind: [number, number]; quiet: number[]; warm: RGB;
   milky: number;
   seconds: number;
 }

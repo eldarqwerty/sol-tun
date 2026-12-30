@@ -37,6 +37,21 @@ export class Canvas2DRenderer implements Renderer {
     g.fillStyle = grad;
     g.fillRect(0, 0, f.width, f.height);
 
+    // Облака попроще: пухлые гряды над горизонтом. Высоко, где бывает текст, их нет.
+    if (f.cloud > 0.02) {
+      const c = f.warm.map((v) => Math.round(v * 255)).join(' ');
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) {
+        const p = project(proj, fromAltAz(7 + ((i * 37) % 11) + Math.sin((j / 6) * Math.PI) * (1.2 + ((i * j * 7) % 5) * 0.35), i * 40 + ((i * 53) % 19) + f.wind[0] * 9 + (j - 3) * (1.7 + (i % 3) * 0.5)));
+        if (!p.visible) continue;
+        const r = proj.S * p.k * (0.03 + 0.035 * Math.sin((j / 6) * Math.PI) + ((i * j * 5) % 4) * 0.006);
+        if (p.x < -r || p.x > f.width + r || [0, 4].some((k) => p.x > f.quiet[k] - r && p.x < f.quiet[k + 2] + r && p.y > f.quiet[k + 1] - r && p.y < f.quiet[k + 3] + r)) continue;
+        const a = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        a.addColorStop(0, `rgb(${c} / ${0.5 * f.cloud})`); a.addColorStop(1, `rgb(${c} / 0)`);
+        g.fillStyle = a;
+        g.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+      }
+    }
+
     for (let i = 0; i < this.stars.length; i += 5) {
       const mag = this.stars[i + 3];
       if (mag > f.limit + 0.25) break;

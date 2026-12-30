@@ -70,7 +70,7 @@ Not included:
 - **Refraction.** At the horizon the air lifts a star by about half a degree.
 - **Proper motion of stars.** Over a century it is too small to see for almost all of them.
 - **Terrain.** The hills on the horizon are drawn.
-- **Weather and city lights.**
+- **Weather and city lights.** The clouds by day are drawn, they are not a forecast.
 
 Star distances have measurement errors, so "your star" is right to within the catalogue.
 

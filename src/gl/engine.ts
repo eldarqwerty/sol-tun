@@ -4,7 +4,7 @@ import {
   altitude, apply, applyT, azimuth, clamp, dragTime, horizonMatrix, matFromQuat, mix, mul, poleOf, quatFromMat, slerp, smooth, transpose, wrap180,
   HOUR, SIDEREAL, type Mat3, type Quat, type Vec3,
 } from '../astro/sky';
-import { skyLab } from '../astro/skyColor';
+import { mixLab, skyLab, type RGB } from '../astro/skyColor';
 import { SEED_STARS } from '../content/starSeeds';
 import type { Frame, Renderer } from './frame';
 import { groundHeight } from './ground';
@@ -25,6 +25,10 @@ const HOLD = 3500;
 const STAND = 36;
 /** Место под линией земли на телефоне: там стоят слова сторон света, а под ними форма. */
 const WORDS = 40;
+/** Ветер: на сколько клеток узора облака уплывают за час неба. */
+const WIND = 1.2;
+/** Облако на рассвете и днём. */
+const DAWN: RGB = [1, 0.72, 0.56], NOON: RGB = [0.98, 0.985, 1];
 /** Выбег поворота: за столько секунд скорость падает в e раз. */
 const COAST = 0.28;
 
@@ -85,6 +89,9 @@ export class SkyEngine {
   private wasMoving = false;
   private bodies: SkyBodies | null = null;
   private bodyKey = '';
+  /** Шапка и форма: четыре числа на каждую. Облака возле них редеют. */
+  private quiet = [-9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999];
+  private quietTo = [...this.quiet];
   private pointer: { x: number; y: number } | null = null;
   private samples: { t: number; deg: number }[] = [];
   /** Градусов азимута в секунду после того, как рука отпустила степь. */
@@ -161,6 +168,17 @@ export class SkyEngine {
   onTurn(fn: (done: boolean) => void) { this.turned.add(fn); return () => { this.turned.delete(fn); }; }
   private tell(done: boolean) { this.turned.forEach((f) => f(done)); }
 
+  /** Где лежит текст. Облака отходят плавно, а не прыжком. */
+  setQuiet(...boxes: (number[] | null)[]) {
+    boxes.forEach((b, i) => { if (b) b.forEach((v, k) => { this.quietTo[i * 4 + k] = v; }); });
+    if (this.frame?.cloud && this.quietTo.some((v, i) => Math.abs(v - this.quiet[i]) > 1)) this.invalidate();
+  }
+  private easeQuiet() {
+    let far = false;
+    this.quiet = this.quiet.map((v, i) => { const to = this.quietTo[i], d = to - v; if (v < -9000 || this.reduced || Math.abs(d) < 1) return to; far = true; return v + d * 0.12; });
+    return far;
+  }
+
   /* ——— размеры и взгляд ——— */
 
   resize() {
@@ -199,6 +217,8 @@ export class SkyEngine {
         const line = this.line(h) + WORDS - 14, box = Math.min(w * 1.02, line - 62);
         return { q: gazeToQuat(ZENITH), S: box / 4.12, cx: w / 2, cy: 60 + (line - 60) / 2 };
       }
+      // Почти квадратное окно: круг меньше и в правом нижнем углу, слева сверху лежит текст.
+      if (w <= 1000 && h > w * 0.7) { const box = Math.min(w * 0.68, h * 0.68); return { q: gazeToQuat(ZENITH), S: box / 4.12, cx: w - box / 2 - 16, cy: h * 0.56 }; }
       return { q: gazeToQuat(ZENITH), S: Math.min(w * 0.9, h * 0.93) / 4.12, cx: w > 1000 ? w * 0.64 : w / 2, cy: h * 0.5 };
     }
     return this.look ? this.gaze(this.look.az, this.look.alt, w, h) : this.gaze(view === 'south' ? 180 : tall ? 6 : 0, STAND, w, h);
@@ -622,6 +642,10 @@ export class SkyEngine {
     // Смаз как у открытого затвора: чем быстрее крутится небо, тем длиннее дуги.
     const wantBlur = clamp(rate * 0.13, -62, 62), was = prev?.blur ?? 0;
     const blur = this.reduced ? 0 : Math.abs(rate) < 1.5 && !this.dragging ? was * 0.7 : mix(was, wantBlur, 0.45);
+    // При быстром вращении облака тают: иначе они мелькали бы.
+    const cloud = smooth(-7, 2, color) * (1 - smooth(6, 22, Math.abs(blur))) * (this.residual ? smooth(0.86, 1, this.bodyAlpha) : 1) * smooth(0, 1, this.arrival);
+    const hours = this.utc / HOUR, blown = (k: number) => ((hours * k) % 256 + 256) % 256;
+    const moving = this.easeQuiet() && cloud > 0;
     const f: Frame = {
       width: this.w, height: this.h, dpr: this.dpr,
       proj: this.projection(), zoom: this.zoom,
@@ -633,12 +657,14 @@ export class SkyEngine {
       trail: this.trail * SIDEREAL, trailAlpha: 0.62,
       blur: Math.abs(blur) < 0.2 ? 0 : blur,
       bodyAlpha: this.bodyAlpha,
+      cloud, wind: [blown(WIND), blown(WIND * 0.35)], quiet: this.quiet, warm: mixLab(DAWN, NOON, smooth(0, 14, color)),
       milky: smooth(4.3, 5.9, limit) * 1.05,
       seconds: this.reduced ? 0 : now / 1000,
     };
     this.frame = f;
     this.renderer.draw(f);
     this.listeners.forEach((fn) => fn(f));
+    if (moving) this.dirty = true;
     if (f.blur && !this.running && !this.dragging && Math.abs(this.omega) < 1) this.dirty = true;
   }
 }

@@ -13,6 +13,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-h
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--robbers); outline-offset: 5px; border-radius: 2px; }
 .grab:focus-visible { outline-offset: -4px; }
+.grab:focus:not([data-tab]) { outline: 0; }
 ::selection { background: var(--robbers); color: var(--steppe); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -26,14 +27,16 @@ a { color: inherit; }
 .figures { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 .figures path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 700ms var(--ease); }
 .figures path[data-on] { opacity: 1; }
+.figures .behind[data-on] { opacity: .2; }
+main[data-day] .compass { text-shadow: 0 0 6px var(--steppe), 0 0 2px var(--steppe); }
 .rope { stroke: var(--horses); stroke-width: 1.5; }
 .gang { stroke: var(--robbers); stroke-width: 1.7; }
 
 .labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .name { position: absolute; left: 0; top: 0; white-space: nowrap; line-height: 1.1; opacity: 0; transition: opacity 320ms var(--ease); will-change: transform; }
-.name-kz { display: block; font-size: 24px; font-weight: 100; transition: font-weight 600ms var(--ease); }
-.name-big .name-kz { font-size: clamp(24px, 2.3vw, 34px); }
-.name-sub { display: block; font-size: 17px; font-weight: 400; color: var(--soft); margin-top: 1px; }
+.name-kz { display: block; font-size: 22px; font-weight: 100; transition: font-weight 600ms var(--ease); }
+.name-big .name-kz { font-size: clamp(22px, 2vw, 30px); }
+.name-sub { display: block; font-size: 16px; font-weight: 400; color: var(--soft); margin-top: 1px; }
 .name[data-on] { opacity: 1; transition-duration: 500ms; }
 .name[data-on] .name-kz { font-weight: 500; }
 .name[data-name=horses] .name-kz { color: var(--horses); }
@@ -164,7 +167,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 @media (min-width: 761px) and (min-aspect-ratio: 17/20) {
   .under { transition: transform 900ms var(--ease); }
   .form[data-view=zenith]:not([data-panel]) .sentence { transform: scale(.62); }
-  .form[data-view=zenith] .under { transform: translateY(-84px); max-width: 300px; }
+  .form[data-view=zenith] .under { transform: translateY(calc(-.38 * (2.6 * var(--phrase) + 1.16 * var(--date)))); max-width: 300px; }
 }
 
 /* ——— телефон ——— */
@@ -195,7 +198,8 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
   [data-more] > .more { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px; grid-column: 1 / -1; order: -1; }
   .wide { display: none; }
   .narrow { display: inline; }
-  .name-sub { font-size: 16px; }
+  .name-kz, .name-big .name-kz { font-size: 20px; }
+  .name-sub { font-size: 15px; }
   .wheels { width: 100%; gap: 16px; }
   .wheel { flex: 1 1 60px; width: auto; }
   .wheel-wide { flex-grow: 2; }

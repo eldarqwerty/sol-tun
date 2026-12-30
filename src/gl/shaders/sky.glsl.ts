@@ -1,8 +1,9 @@
 import { GROUND_GLSL } from '../ground';
+import { CLOUDS } from './clouds.glsl';
 import { HEAD, OKLAB, PROJECT } from './common.glsl';
 
 /** Небо, Млечный Путь и свет Солнца и Луны. */
-export const SKY_FS = `${HEAD}${PROJECT}${OKLAB}
+export const SKY_FS = `${HEAD}${PROJECT}${OKLAB}${CLOUDS}
 uniform mat3 uToJ2000;
 uniform vec3 uZenith, uHorizon;
 uniform vec3 uSun, uMoon;
@@ -38,6 +39,14 @@ void main() {
 
   float s = max(dot(h, uSun), 0.0);
   col += uSunGlow * (vec3(1.0, 0.93, 0.78) * (0.32 * pow(s, 90.0) + 0.10 * pow(s, 9.0)));
+  // Под текстом небо глубже: у формы мешала светлая полоса горизонта, у шапки сияние Солнца.
+  float day = smoothstep(-7.0, 2.0, uSunAlt);
+  if (day > 0.0) {
+    float under = 0.8 * quiet(p, uQuiet[0]);
+    if (uRes.x > uRes.y * 0.85) under = max(under, 0.4 * quiet(p, uQuiet[1]));
+    col = mix(col, fromLab(uZenith), under * day);
+  }
+  if (uCloud > 0.002) col = clouds(col, h, alt, p, uSun, fromLab(hor));
   float m = max(dot(h, uMoon), 0.0);
   col += uMoonGlow * vec3(0.72, 0.80, 1.0) * (0.10 * pow(m, 160.0) + 0.055 * pow(m, 12.0));
 

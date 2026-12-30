@@ -8,6 +8,7 @@ import type { Frame } from '../gl/frame';
 import { named, useSky, useT } from '../store/sky';
 import { useHover } from './hover';
 import { sideBoxes } from './Sides';
+import { measureText } from './textBoxes';
 
 const MAX = 6;
 const FIGURES = [ROPE, HORSE_BOWL, ROBBERS_LINE].map((l) => l.map(figVec));
@@ -36,6 +37,7 @@ export function Labels() {
     const off = engine.onFrame((f) => {
       const now = performance.now(), ease = 1 - Math.exp(-Math.min(200, now - before) / 110);
       before = now;
+      measureText(now);
       if (now - busyAt > 400) {
         // Места, занятые текстом интерфейса.
         busyAt = now;

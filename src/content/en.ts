@@ -34,6 +34,8 @@ export const en: Content = {
   trailHours: (h) => (h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : 'off'),
   day: {
     text: (t) => v(t, 'It was daylight. The stars were in their places, but the Sun was hiding them.', 'It is daylight. The stars are in their places, but the Sun is hiding them.', 'It will be daylight. The stars will be in their places, but the Sun will hide them.'),
+    /** Выбрана ночь, но небо докрутили до дня. */
+    turned: 'The sky has turned round to daytime. The stars are in their places, but the Sun is hiding them.',
     remove: 'Remove the Sun', restore: 'Bring the Sun back',
   },
   noPole: 'The iron stake can’t be seen from here',
@@ -111,7 +113,7 @@ export const en: Content = {
     link: 'Sources', title: 'Sources', back: 'To the sky',
     privacy: 'We collect nothing. The date and the city stay in your browser and in the link you send.',
     names: 'The Kazakh star names come from articles on el.kz, inform.kz, kazpravda.kz and e\u2011history.kz. Different regions had different names for these stars, and the sources disagree in places.',
-    accuracy: 'Positions are computed with the astronomy-engine library. Refraction, proper motion of stars and terrain are not included: the hills on the horizon are drawn.',
+    accuracy: 'Positions are computed with the astronomy-engine library. Refraction, proper motion of stars and terrain are not included: the hills on the horizon and the clouds are drawn, and the site does not know the real weather.',
     dataTitle: 'Data and software',
     data: [
       ['Stars, names, lines, Milky Way', 'd3-celestial by Olaf Frohn, BSD-3-Clause', 'https://github.com/ofrohn/d3-celestial'],

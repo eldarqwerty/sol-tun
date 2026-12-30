@@ -176,7 +176,7 @@ const sunAt = (utc: number, lat: number, lon: number) => {
   const h = apply(horizonMatrix(utc, lat, lon), bodyVec('sun', utc, lat, lon));
   return { alt: altitude(h), az: azimuth(h) };
 };
-const dayAt = (s: Shown) => sunAt(s.utc, s.place.lat, s.place.lon).alt > -0.8;
+export const dayAt = (s: Shown) => sunAt(s.utc, s.place.lat, s.place.lon).alt > -0.8;
 /** Взгляд туда, где человек его оставил: лёжа, к Солнцу, на выбранный азимут или на полюс. */
 function look() {
   const { view } = useSky.getState(), s = sun;

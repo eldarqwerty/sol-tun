@@ -77,10 +77,10 @@ export function build(ac: BaseAudioContext) {
     f.type = type; f.frequency.value = frequency; f.Q.value = Q;
     return f;
   };
-  /** Медленное дыхание: две волны с несовпадающими периодами, поэтому повтора не слышно. */
+  /** Медленное дыхание: три волны с несовпадающими периодами, поэтому повтора не слышно. */
   const breath = (tone: AudioParam, spread: number) => {
     const g = ac.createGain();
-    for (const [hz, part] of [[0.043, 0.6], [0.071, 0.4]]) {
+    for (const [hz, part] of [[0.043, 0.45], [0.071, 0.3], [0.17, 0.25]]) {
       const o = ac.createOscillator(), loud = ac.createGain(), high = ac.createGain();
       o.frequency.value = hz * (0.9 + Math.random() * 0.2);
       loud.gain.value = WIND_BREATH * part; high.gain.value = spread * part;
@@ -90,8 +90,8 @@ export function build(ac: BaseAudioContext) {
     return g;
   };
 
-  const air = pink(ac), low = filter('lowpass', 380, 0.7), grass = filter('bandpass', 1500, 0.5);
-  const hum = layer(air, low, breath(low.frequency, 130)), rustle = layer(air, grass, breath(grass.frequency, 450));
+  const air = pink(ac), low = filter('lowpass', 380, 0.7), grass = filter('bandpass', 640, 1.1);
+  const hum = layer(air, low, breath(low.frequency, 130)), rustle = layer(air, grass, breath(grass.frequency, 210));
   const far = filter('lowpass', CRICKETS_FAR, 0.5);
   const night = layer(chirps(ac), filter('highpass', 2500, 0.7), far);
 

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { findYourStar, yearsSince } from '../astro/yourStar';
 import { clock, dateWords } from '../content';
-import { placeName, sameMoment, tenseOf, useSky, useT, type Panel } from '../store/sky';
+import { dayAt, placeName, sameMoment, tenseOf, useSky, useT, type Panel } from '../store/sky';
 import { engine } from '../gl/engine';
 
 const DatePicker = lazy(() => import('./DatePicker').then((m) => ({ default: m.DatePicker })));
@@ -110,7 +110,7 @@ export function SkyForm({ onStar }: { onStar: () => void }) {
           {!pending && !spinning && shown.gap && <p className="note">{t.gap}</p>}
           {!spinning && (daylight || sunRemoved) && !pending && (
             <div className="daylight">
-              <p className="note">{t.day.text(tenseOf(shown.utc))}</p>
+              <p className="note">{dayAt(shown) ? t.day.text(tenseOf(shown.utc)) : t.day.turned}</p>
               <button type="button" className="cta" onClick={toggleSun}>{sunRemoved ? t.day.restore : t.day.remove}</button>
             </div>
           )}

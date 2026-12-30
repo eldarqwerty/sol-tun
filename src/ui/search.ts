@@ -36,9 +36,14 @@ function rank(q: string, k: string): number {
   return 9;
 }
 
+const FIRST = ['Astana', 'Almaty', 'Zhezkazgan', 'Shymkent', 'Karaganda'];
 export function find(ix: Index, query: string, max = 8): CityRow[] {
   const q = fold(query);
-  if (!q) return ix.rows.filter((r) => r.kk).slice(0, max); // пока ничего не введено, города Казахстана
+  if (!q) {
+    // Пока ничего не введено: сначала главные города, потом остальной Казахстан.
+    const order = (r: CityRow) => { const i = FIRST.indexOf(r.name); return i < 0 ? FIRST.length : i; };
+    return ix.rows.filter((r) => r.kk).sort((a, b) => order(a) - order(b)).slice(0, max);
+  }
   const l = latin(q), scored: [number, number][] = [];
   for (let i = 0; i < ix.keys.length; i++) {
     let best = 9;
@@ -74,6 +79,8 @@ export const loadCities = () =>
 
 /** Области Казахстана по-русски и по-казахски: в базе они только латиницей. */
 export const KZ_REGIONS: Record<string, [string, string]> = {
+  // Города республиканского значения: подпись повторила бы имя.
+  Astana: ['Астана', 'Астана'], Almaty: ['Алматы', 'Алматы'], Shymkent: ['Шымкент', 'Шымкент'],
   'West Kazakhstan': ['Западно-Казахстанская область', 'Батыс Қазақстан облысы'], Mangystau: ['Мангистауская область', 'Маңғыстау облысы'],
   'Atyrau Oblisi': ['Атырауская область', 'Атырау облысы'], Aktobe: ['Актюбинская область', 'Ақтөбе облысы'], 'East Kazakhstan': ['Восточно-Казахстанская область', 'Шығыс Қазақстан облысы'],
   Aqmola: ['Акмолинская область', 'Ақмола облысы'], 'North Kazakhstan': ['Северо-Казахстанская область', 'Солтүстік Қазақстан облысы'], 'Pavlodar Region': ['Павлодарская область', 'Павлодар облысы'],

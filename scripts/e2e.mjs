@@ -345,6 +345,30 @@ const tests = {
     await p.waitForFunction(() => window.__sky.frame.limit < 0, null, { timeout: 7000 }).catch(() => { throw new Error('Солнце не вернулось'); });
     return p;
   },
+  'облака: днём есть, ночью нет, текст читается': async () => {
+    const p = await open(`#d=2026-07-15T14:00&${Z}&v=north`, { draw: true, still: true });
+    await p.waitForTimeout(700);
+    // Читаем холст под каждым словом: облака и небо, без самих букв.
+    const look = () => sky(p, () => {
+      const e = window.__sky, gl = e.renderer.gl, L = (v) => v.map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+      const text = L([246, 241, 228]) + 0.05; let worst = 99, where = '';
+      e.paint();
+      for (const el of document.querySelectorAll('.brand, .lang, .s-pre, .s-date, .s-line, .under .note')) {
+        const r = el.getBoundingClientRect(), k = e.dpr, w = Math.round(r.width * k), h = Math.round(r.height * k); if (!w || !el.checkVisibility()) continue;
+        const d = new Uint8Array(w * h * 4); gl.readPixels(Math.round(r.left * k), Math.round((innerHeight - r.bottom) * k), w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+        for (let i = 0; i < d.length; i += 36) { const c = text / (L([d[i], d[i + 1], d[i + 2]]) + 0.05); if (c < worst) { worst = c; where = el.textContent; } }
+      }
+      return { worst, where, cloud: e.frame.cloud };
+    });
+    for (const [h, from, to] of [['06:30', 0.3, 1], ['09:00', 0.9, 1], ['12:00', 0.9, 1], ['16:00', 0.9, 1], ['01:00', 0, 0]]) for (const az of ['', '&az=0', '&az=250']) {
+      await sky(p, `location.hash = '#d=2026-07-15T${h}&${Z}&v=north${az}'`); await p.waitForTimeout(650);
+      const r = await look();
+      ok(r.cloud >= from && r.cloud <= to, `${h}: облака ${r.cloud}`);
+      // Ночью под буквой бывает звезда: это точка, а не фон.
+      if (to) ok(r.worst >= 4.5, `${h}${az}: контраст ${r.worst.toFixed(2)} у «${r.where}»`);
+    }
+    return p;
+  },
   'южный город': async () => {
     const p = await open('#d=2005-07-10T22:00&at=-33.87,151.21&n=Сидней&v=south');
     ok((await text(p, '.form')).includes('Отсюда железный кол не виден'), 'нет объяснения');

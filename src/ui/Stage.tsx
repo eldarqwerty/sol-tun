@@ -79,6 +79,9 @@ export function Stage() {
       engine.zoomBy(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.0016)), e.clientX, e.clientY);
     };
     const leave = () => probe(-1, -1, false);
+    // Рамку показываем только тому, кто пришёл сюда клавишей Tab. После мыши и стрелок она выглядела ошибкой.
+    const focus = () => g.toggleAttribute('data-tab', g.matches(':focus-visible'));
+    g.addEventListener('focus', focus);
     g.addEventListener('pointerdown', down);
     g.addEventListener('pointermove', move);
     g.addEventListener('pointerup', up);
@@ -92,6 +95,7 @@ export function Stage() {
       g.removeEventListener('pointercancel', up);
       g.removeEventListener('pointerleave', leave);
       g.removeEventListener('wheel', wheel);
+      g.removeEventListener('focus', focus);
     };
   }, []);
 
