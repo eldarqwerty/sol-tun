@@ -1,3 +1,4 @@
+import { POLE, TRAIL, TRAIL_W } from '../lib/mark';
 import { bodiesAt } from '../astro/bodies';
 import { project, ZENITH, type Projection } from '../astro/project';
 import { altitude, apply, applyT, fromAltAz, horizonMatrix, poleOf, type Vec3 } from '../astro/sky';
@@ -179,7 +180,9 @@ export function buildScene(o: PosterInput): Scene {
     for (const r of own.rows) { prims.push({ k: 'text', x: L, y: yy, size: own.size, wt: 300, s: r, fill: e.ink }); yy += own.size * 1.2; }
   }
   if (o.sign) {
-    prims.push({ k: 'text', x: L, y: foot, size: 19, wt: 500, s: 'Сол түн', fill: e.ink });
+    const m = `matrix(0.7,0,0,0.7,${L - 1.8},${foot - 20.6})`;
+    prims.push({ k: 'path', d: TRAIL, stroke: e.accent, w: TRAIL_W, m }, { k: 'path', d: POLE, fill: e.ink, m });
+    prims.push({ k: 'text', x: L + 32, y: foot, size: 19, wt: 500, s: 'Сол түн', fill: e.ink });
     if (o.site) prims.push({ k: 'text', x: W - side, y: foot, size: 19, wt: 300, s: o.site, fill: e.ink, align: 'right' });
   }
   return { w: W, h: H, sheet: e.sheet, prims, disc: { x: cx, y: cy, r: R } };

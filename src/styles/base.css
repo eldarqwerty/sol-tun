@@ -72,7 +72,7 @@ main[data-open] :is(.labels, .figures) { opacity: 0 !important; }
 
 .top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: calc(16px + env(safe-area-inset-top)) var(--pad) 0; }
 .brand { font-size: 30px; font-weight: 300; letter-spacing: .005em; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
-.mark { width: 38px; height: 38px; flex: none; }
+.mark { width: 30px; height: 35px; flex: none; }
 .langs, .langs-pick { display: flex; align-items: center; }
 .langs { margin-right: -12px; }
 /* Язык, звук и источники это разные вещи: между ними тонкая черта. */
@@ -190,7 +190,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 @media (max-width: 760px), (max-aspect-ratio: 17/20) {
   .top { padding-top: calc(6px + env(safe-area-inset-top)); }
   .brand { font-size: 23px; font-weight: 400; gap: 8px; }
-  .mark { width: 28px; height: 28px; }
+  .mark { width: 22px; height: 26px; }
   .langs { margin-right: -6px; }
   .langs > * + * { margin-left: 0; }
   .langs > * + *::before { display: none; }
@@ -249,7 +249,7 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 /* Телефон боком: низко и широко. */
 @media (max-height: 520px) and (min-aspect-ratio: 17/20) {
   .brand { font-size: 24px; font-weight: 400; gap: 9px; }
-  .mark { width: 28px; height: 28px; }
+  .mark { width: 22px; height: 26px; }
   .form { position: absolute; top: calc(50px + env(safe-area-inset-top)); padding: 0; left: max(var(--pad), env(safe-area-inset-left)); }
   .s-date { font-size: 44px; }
   .s-pre { display: none; }

@@ -593,10 +593,8 @@ const tests = {
       const bad = await sky(p, () => { const b = [...document.querySelectorAll('.brand, .langs-pick, .sound, .volume')].map((e) => e.getBoundingClientRect()); return b.some((r) => r.left < 0 || r.right > innerWidth) || b[0].right > b[1].left || b[1].right > b[2].left || document.documentElement.scrollWidth > innerWidth; });
       ok(!bad, `${w} ${l}: шапка не помещается`);
     }
-    // Знак поворачивается вместе с небом: шесть часов это четверть круга.
-    const mark = () => sky(p, () => +/rotate\((\S+)/.exec(document.querySelector('.mark g').getAttribute('transform'))[1]);
-    const a = await mark(); await sky(p, () => { location.hash = location.hash.replace('T01:00', 'T07:00'); });
-    await p.waitForFunction((a) => { const m = +/rotate\((\S+)/.exec(document.querySelector('.mark g').getAttribute('transform'))[1]; return Math.abs((((a - m) % 360) + 360) % 360 - 90.2) < 1; }, a, { timeout: 9000 }).catch(async () => { throw new Error(`знак ${a} и ${await mark()}`); });
+    // Знак во вкладке тот же, что в шапке: та же дуга.
+    ok(await sky(p, async () => (await (await fetch(document.querySelector('link[rel=icon]').href)).text()).includes(document.querySelector('.mark path').getAttribute('d'))), 'знак во вкладке другой');
     return p;
   },
   'звук: ползунок громкости': async () => {
