@@ -55,7 +55,7 @@ const clashes = (p) => sky(p, () => {
   return out;
 });
 /** Считаем звуковые контексты и запоминаем последний. */
-const spy = () => { const A = window.AudioContext; window.__acs = []; window.AudioContext = class extends A { constructor(...a) { super(...a); window.__acs.push(this); } }; const s = AudioBufferSourceNode.prototype.start; window.__notes = 0; AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.__notes++; return s.apply(this, a); }; };
+const spy = () => { const A = window.AudioContext; window.__acs = []; window.AudioContext = class extends A { constructor(...a) { super(...a); window.__acs.push(this); } }; const s = AudioBufferSourceNode.prototype.start; window.__notes = window.__tune = 0; AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) this.buffer.duration > 3 ? window.__notes++ : window.__tune++; return s.apply(this, a); }; };
 const heard = (p) => sky(p, () => ({ contexts: window.__acs.length, state: window.__acs.at(-1)?.state, notes: window.__notes, pressed: document.querySelector('[data-sound]')?.getAttribute('aria-pressed') }));
 const audio = (p, state) => p.waitForFunction((s) => window.__acs.at(-1)?.state === s, state, { timeout: 5000 }).catch(async () => { throw new Error(`звук ${JSON.stringify(await heard(p))}, ждали ${state}`); });
 const hide = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
@@ -251,16 +251,16 @@ const tests = {
     await toFacts(p); ok(!(await p.locator('.tick input').isChecked()), 'другая дата осталась днём рождения');
     return p;
   },
-  'первый визит: небо сегодня': async () => {
+  'первый визит: небо сейчас': async () => {
     const p = await open();
     const u = await sky(p, () => window.__sky.utc);
-    await p.getByRole('button', { name: 'Посмотреть небо сегодня' }).click();
+    await p.getByRole('button', { name: 'Посмотреть небо сейчас' }).click();
     ok(await p.locator('.question').count() === 0 && (await text(p, 'h1')).startsWith('Небо'), 'вопрос не ушёл');
-    ok(await p.getByRole('button', { name: 'Показать ту ночь' }).count() === 0, 'сегодня уже на экране, показывать нечего');
+    ok(await p.getByRole('button', { name: 'Показать ту ночь' }).count() === 0, 'оно уже на экране, показывать нечего');
     ok(await p.getByRole('button', { name: 'Сделать плакат' }).isVisible(), 'нет действий');
     ok(Math.abs(await sky(p, () => window.__sky.utc) - u) < 10 * 60000, 'небо зря провернулось');
     await p.waitForTimeout(4500);
-    ok(await p.locator('.star-link').count() === 0, 'у сегодняшней ночи звезды нет');
+    ok(await p.locator('.star-link').count() === 0, 'у сегодняшнего неба звезды нет');
     return p;
   },
   'по ссылке вопроса нет': async () => {
@@ -312,7 +312,7 @@ const tests = {
   })[0])),
   'неверная дата и края лет': async () => {
     const p = await open();
-    await p.getByRole('button', { name: 'Посмотреть небо сегодня' }).click();
+    await p.getByRole('button', { name: 'Посмотреть небо сейчас' }).click();
     await p.locator('[data-form=date]').click();
     await p.locator('.typed input').fill('31.02.2001');
     ok(await p.locator('.typed input').getAttribute('aria-invalid') === 'true', '31 февраля прошло');
@@ -348,25 +348,73 @@ const tests = {
   'облака: днём есть, ночью нет, текст читается': async () => {
     const p = await open(`#d=2026-07-15T14:00&${Z}&v=north`, { draw: true, still: true });
     await p.waitForTimeout(700);
-    // Читаем холст под каждым словом: облака и небо, без самих букв.
-    const look = () => sky(p, () => {
-      const e = window.__sky, gl = e.renderer.gl, L = (v) => v.map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
-      const text = L([246, 241, 228]) + 0.05; let worst = 99, where = '';
-      e.paint();
-      for (const el of document.querySelectorAll('.brand, .lang, .s-pre, .s-date, .s-line, .under .note')) {
-        const r = el.getBoundingClientRect(), k = e.dpr, w = Math.round(r.width * k), h = Math.round(r.height * k); if (!w || !el.checkVisibility()) continue;
-        const d = new Uint8Array(w * h * 4); gl.readPixels(Math.round(r.left * k), Math.round((innerHeight - r.bottom) * k), w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
-        for (let i = 0; i < d.length; i += 36) { const c = text / (L([d[i], d[i + 1], d[i + 2]]) + 0.05); if (c < worst) { worst = c; where = el.textContent; } }
-      }
-      return { worst, where, cloud: e.frame.cloud };
-    });
+    // Два снимка: с буквами и без букв, но с их тенью. Где они разные, там буква, и под ней меряем фон. Черта под словом не буква.
+    const lab = await p.context().newPage();
+    const look = async () => {
+      const list = '.brand, .lang, .question, .s-pre, .s-date, .s-line, .s-line .word, .under .note';
+      await p.addStyleTag({ content: `:is(${list}) { text-decoration-color: transparent !important; transition: none !important; } :root[data-bare] :is(${list}) { -webkit-text-fill-color: transparent !important; }` });
+      const boxes = await p.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, x: r.left, y: r.top, w: r.width, h: r.height, a: +(getComputedStyle(e).color.match(/[\d.]+/g)[3] ?? 1) }; }), list);
+      const full = (await p.screenshot()).toString('base64'); await sky(p, () => document.documentElement.toggleAttribute('data-bare', true));
+      const bare = (await p.screenshot()).toString('base64'); await sky(p, () => document.documentElement.toggleAttribute('data-bare', false));
+      return lab.evaluate(async ([full, bare, boxes]) => {
+        const read = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); };
+        const A = await read(full), B = await read(bare), L = (v) => v.map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+        let worst = 99, where = '';
+        for (const b of boxes) for (let y = Math.max(0, b.y | 0); y < b.y + b.h; y++) for (let x = Math.max(0, b.x | 0); x < b.x + b.w; x++) {
+          const i = (y * A.width + x) * 4; if (Math.abs(A.data[i] - B.data[i]) < 60) continue;
+          const back = [0, 1, 2].map((k) => B.data[i + k]), ink = [246, 241, 228].map((v, k) => v * b.a + back[k] * (1 - b.a)), c = (L(ink) + 0.05) / (L(back) + 0.05);
+          if (c < worst) { worst = c; where = b.t; }
+        }
+        return { worst, where };
+      }, [full, bare, boxes]);
+    };
     for (const [h, from, to] of [['06:30', 0.3, 1], ['09:00', 0.9, 1], ['12:00', 0.9, 1], ['16:00', 0.9, 1], ['01:00', 0, 0]]) for (const az of ['', '&az=0', '&az=250']) {
       await sky(p, `location.hash = '#d=2026-07-15T${h}&${Z}&v=north${az}'`); await p.waitForTimeout(650);
-      const r = await look();
-      ok(r.cloud >= from && r.cloud <= to, `${h}: облака ${r.cloud}`);
+      const cloud = await sky(p, () => window.__sky.frame.cloud);
+      ok(cloud >= from && cloud <= to, `${h}: облака ${cloud}`);
       // Ночью под буквой бывает звезда: это точка, а не фон.
-      if (to) ok(r.worst >= 4.5, `${h}${az}: контраст ${r.worst.toFixed(2)} у «${r.where}»`);
+      if (!to) continue;
+      const r = await look();
+      p.note = `худший контраст ${Math.min(parseFloat((p.note ?? '99').match(/[\d.]+/)[0]), r.worst).toFixed(2)}`;
+      ok(r.worst >= 4.5, `${h}${az}: контраст ${r.worst.toFixed(2)} у «${r.where}»`);
     }
+    return p;
+  },
+  '«Сейчас» показывает настоящее время': async () => {
+    // Часы компьютера переводим на 02:05 по Жезказгану.
+    const shift = Date.UTC(2026, 11, 30, 21, 5, 20) - Date.now();
+    const p = await open('', { init: `(() => { const D = Date, k = ${shift}; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + k); } static now() { return D.now() + k; } }; })()` });
+    const clockIs = (t) => p.waitForFunction((t) => { const e = window.__sky, d = new Date(e.utc + 5 * 3600000); return !e.running && d.toISOString().slice(11, 16) === t; }, t, { timeout: 6000 }).catch(async () => { throw new Error(`на небе ${await sky(p, () => new Date(window.__sky.utc + 18e6).toISOString())}, ждали ${t}`); });
+    await clockIs('02:05');
+    await p.getByRole('button', { name: 'Посмотреть небо сейчас' }).click();
+    ok((await text(p, 'h1')).includes('31 декабря 2026 в 02:05'), await text(p, 'h1'));
+    const now = p.getByRole('button', { name: 'Вернуться к настоящему времени' });
+    ok(await now.count() === 0, '«Сейчас» лишнее: и так настоящее время');
+    await p.waitForTimeout(1500);
+    ok(Math.abs(await sky(p, () => window.__sky.utc - Date.now())) < 6000, 'небо обгоняет часы');
+    await p.mouse.move(900, 300); await p.mouse.down(); await p.mouse.move(700, 420, { steps: 8 }); await p.waitForTimeout(120); await p.mouse.up();
+    await now.click(); await clockIs('02:05');
+    // Из другой ночи «Сейчас» ведёт в эту минуту, а не к выбранной.
+    await sky(p, () => { location.hash = '#d=1996-08-15T23:00&at=47.783,67.767&n=Z&v=north'; });
+    await p.waitForFunction(() => window.__sky.utc < Date.UTC(1997, 0) && !window.__sky.running, null, { timeout: 9000 });
+    await now.click(); await p.waitForFunction(() => window.__sky.live, null, { timeout: 9000 }); await clockIs('02:05');
+    ok((await text(p, 'h1')).includes('31 декабря 2026'), await text(p, 'h1'));
+    return p;
+  },
+  'колесо крутит выбор, а не страницу': async () => {
+    const p = await open(`#d=1996-08-15T12:30&${Z}&v=north`);
+    // Немного пролистали и вернулись: плавная прокрутка уже загружена.
+    await p.mouse.move(640, 700); await p.mouse.wheel(0, 60); await p.waitForTimeout(500); await sky(p, () => scrollTo(0, 0)); await p.waitForTimeout(400);
+    await p.locator('[data-form=time]').click();
+    const cols = p.locator('.wheels ul'), zoom = await sky(p, () => window.__sky.zoomTo);
+    const spin = async (i, n) => { const r = await cols.nth(i).boundingBox(); await p.mouse.move(r.x + 30, r.y + 110); for (let k = 0; k < Math.abs(n); k++) { await p.mouse.wheel(0, 100 * Math.sign(n)); await p.waitForTimeout(90); } };
+    await spin(0, 3); await spin(1, -4);
+    ok((await text(p, 'h1')).includes('15:26'), await text(p, 'h1'));
+    await p.mouse.move(1100, 300); await p.mouse.wheel(0, 300); await p.mouse.move(1000, 760); await p.mouse.wheel(0, 300); await p.waitForTimeout(400);
+    ok(await sky(p, () => scrollY) === 0, 'страница уехала');
+    ok(await sky(p, () => window.__sky.zoomTo) === zoom, 'небо приблизилось');
+    await p.getByRole('button', { name: 'Готово' }).click();
+    await p.mouse.move(900, 300); await p.mouse.wheel(0, -200); ok(await sky(p, () => window.__sky.zoomTo) > zoom, 'после выбора небо не приближается');
     return p;
   },
   'южный город': async () => {
@@ -440,7 +488,7 @@ const tests = {
   },
   'поиск города': async () => {
     const p = await open();
-    await p.getByRole('button', { name: 'Посмотреть небо сегодня' }).click();
+    await p.getByRole('button', { name: 'Посмотреть небо сейчас' }).click();
     await p.locator('[data-form=city]').click();
     const box = p.locator('.city-input'), list = p.locator('.cities li');
     await list.first().waitFor({ timeout: 8000 });
@@ -499,9 +547,13 @@ const tests = {
     ok(c.contexts === 1 && c.pressed === 'true', `после включения: ${JSON.stringify(c)}`);
     // Скрытая вкладка молчит, потом звук возвращается.
     await hide(p, true); await audio(p, 'suspended'); await hide(p, false); await audio(p, 'running');
+    // Наигрыш начинается сам, а после выключения новых нот нет.
+    await p.waitForFunction(() => window.__tune > 4, null, { timeout: 6000 }).catch(() => { throw new Error('наигрыш молчит'); });
     await btn.click(); ok((await heard(p)).pressed === 'false', 'не выключился'); await audio(p, 'suspended');
     await hide(p, true); await hide(p, false); await p.waitForTimeout(200);
     ok((await heard(p)).state === 'suspended', 'выключенный звук вернулся вместе с вкладкой');
+    const played = await sky(p, () => window.__tune); await p.waitForTimeout(4500);
+    ok(await sky(p, () => window.__tune) === played, 'выключенный наигрыш продолжается');
     // Быстрые нажатия: остаётся последнее.
     for (let i = 0; i < 5; i++) await btn.click();
     await p.waitForTimeout(1500);
@@ -631,6 +683,7 @@ const tests = {
   'плакат: три файла': async () => {
     const p = await open(`#d=1996-08-15T01:00&${Z}&v=north`, { still: true });
     await p.getByRole('button', { name: 'Сделать плакат' }).click();
+    ok(await p.locator('.poster input[type=radio]').count() === 0, 'у плаката одно издание, выбирать нечего');
     await p.locator('#own-line').fill('Ш'.repeat(70));
     ok((await p.locator('#own-line').inputValue()).length === 60, 'строка длиннее 60');
     await p.locator('#own-line').fill('Айша 🌙 Данияр');

@@ -19,6 +19,7 @@ export interface Framing {
 
 /** Без прикосновения небо идёт в 60 раз быстрее настоящего. */
 const IDLE = (SIDEREAL / 3600) * 60; // градусов в секунду
+const LIVE = SIDEREAL / 3600;
 /** Сколько ждать после точной остановки, прежде чем небо снова пойдёт само. */
 const HOLD = 3500;
 /** Высота взгляда стоя, градусы. */
@@ -27,8 +28,10 @@ const STAND = 36;
 const WORDS = 40;
 /** Ветер: на сколько клеток узора облака уплывают за час неба. */
 const WIND = 1.2;
+/** И ещё чуть-чуть сами, клеток в секунду: рядом с настоящими часами они иначе стояли бы. */
+const BREEZE = 0.006;
 /** Облако на рассвете и днём. */
-const DAWN: RGB = [1, 0.72, 0.56], NOON: RGB = [0.98, 0.985, 1];
+const DAWN: RGB = [1, 0.88, 0.79], NOON: RGB = [0.98, 0.985, 1];
 /** Выбег поворота: за столько секунд скорость падает в e раз. */
 const COAST = 0.28;
 
@@ -89,7 +92,7 @@ export class SkyEngine {
   private wasMoving = false;
   private bodies: SkyBodies | null = null;
   private bodyKey = '';
-  /** Шапка и форма: четыре числа на каждую. Облака возле них редеют. */
+  /** Шапка и форма: четыре числа на каждую. Облака за ними темнее, как в тени. */
   private quiet = [-9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999];
   private quietTo = [...this.quiet];
   private pointer: { x: number; y: number } | null = null;
@@ -168,7 +171,7 @@ export class SkyEngine {
   onTurn(fn: (done: boolean) => void) { this.turned.add(fn); return () => { this.turned.delete(fn); }; }
   private tell(done: boolean) { this.turned.forEach((f) => f(done)); }
 
-  /** Где лежит текст. Облака отходят плавно, а не прыжком. */
+  /** Где лежит текст. Тень ложится плавно, а не прыжком. */
   setQuiet(...boxes: (number[] | null)[]) {
     boxes.forEach((b, i) => { if (b) b.forEach((v, k) => { this.quietTo[i * 4 + k] = v; }); });
     if (this.frame?.cloud && this.quietTo.some((v, i) => Math.abs(v - this.quiet[i]) > 1)) this.invalidate();
@@ -451,7 +454,11 @@ export class SkyEngine {
 
   /* ——— время ——— */
 
-  private stopTime() { this.tweens.delete('time'); this.residual = null; this.bodyAlpha = 1; this.colorShift = null; }
+  /** Небо стоит на настоящей минуте и идёт вместе с часами. */
+  live = false;
+  goLive() { this.setTime(Date.now()); this.holdUntil = 0; this.live = true; this.wake(); }
+
+  private stopTime() { this.live = false; this.tweens.delete('time'); this.residual = null; this.bodyAlpha = 1; this.colorShift = null; }
 
   /** Сдвиг с клавиатуры: сразу, без анимации. */
   nudge(minutes: number) {
@@ -576,12 +583,13 @@ export class SkyEngine {
 
     let idle = false;
     if (!this.dragging && !this.turning && !this.tweens.has('time')) {
-      const drift = this.reduced || this.paused.size || now < this.holdUntil ? 0 : IDLE;
+      const drift = this.reduced || this.paused.size || now < this.holdUntil ? 0 : this.live ? LIVE : IDLE;
       // Масса и трение: скорость тает сама, а у самой остановки её добирает постоянное трение.
       this.omega = drift + (this.omega - drift) * Math.exp(-dt / 1.05);
       const rest = this.omega - drift, stop = 0.9 * dt;
       this.omega = Math.abs(rest) <= stop ? drift : this.omega - Math.sign(rest) * stop;
-      if (this.omega) { this.utc += (this.omega * dt / SIDEREAL) * HOUR; idle = this.omega === drift; busy ||= !idle; }
+      if (this.live && this.omega === drift) { if (drift) { this.utc = Date.now(); idle = true; } }
+      else if (this.omega) { this.utc += (this.omega * dt / SIDEREAL) * HOUR; idle = this.omega === drift; busy ||= !idle; }
     }
     const hand = this.dragging || this.turning;
     const waiting = !this.reduced && !this.paused.size && !hand && now < this.holdUntil;
@@ -644,7 +652,8 @@ export class SkyEngine {
     const blur = this.reduced ? 0 : Math.abs(rate) < 1.5 && !this.dragging ? was * 0.7 : mix(was, wantBlur, 0.45);
     // При быстром вращении облака тают: иначе они мелькали бы.
     const cloud = smooth(-7, 2, color) * (1 - smooth(6, 22, Math.abs(blur))) * (this.residual ? smooth(0.86, 1, this.bodyAlpha) : 1) * smooth(0, 1, this.arrival);
-    const hours = this.utc / HOUR, blown = (k: number) => ((hours * k) % 256 + 256) % 256;
+    const hours = this.utc / HOUR, breeze = this.reduced ? 0 : (now / 1000) * BREEZE;
+    const blown = (k: number) => (((hours * WIND + breeze) * k) % 256 + 256) % 256;
     const moving = this.easeQuiet() && cloud > 0;
     const f: Frame = {
       width: this.w, height: this.h, dpr: this.dpr,
@@ -657,7 +666,7 @@ export class SkyEngine {
       trail: this.trail * SIDEREAL, trailAlpha: 0.62,
       blur: Math.abs(blur) < 0.2 ? 0 : blur,
       bodyAlpha: this.bodyAlpha,
-      cloud, wind: [blown(WIND), blown(WIND * 0.35)], quiet: this.quiet, warm: mixLab(DAWN, NOON, smooth(0, 14, color)),
+      cloud, wind: [blown(1), blown(0.35)], quiet: this.quiet, warm: mixLab(DAWN, NOON, smooth(-1, 7, color)),
       milky: smooth(4.3, 5.9, limit) * 1.05,
       seconds: this.reduced ? 0 : now / 1000,
     };

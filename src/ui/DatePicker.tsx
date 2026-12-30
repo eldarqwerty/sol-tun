@@ -21,6 +21,22 @@ function Wheel({ label, items, value, onChange, wide }: WheelProps) {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const pick = (i: number) => onChange(Math.min(items.length - 1, Math.max(0, i)));
+  const latest = useRef({ value, pick, long: false });
+  latest.current = { value, pick, long: items.length > 60 };
+  // Колесо мыши: щелчок это одна строка. Тачпад шлёт мелкие шаги, их копим до строки.
+  useEffect(() => {
+    let sum = 0, at = 0;
+    const turn = (e: Event) => {
+      const d = (e as CustomEvent<number>).detail, now = performance.now(), quick = now - at < 70, { value: v, pick: go, long } = latest.current;
+      at = now;
+      let n = 0;
+      if (Math.abs(d) >= 50) { n = Math.sign(d) * (long && quick ? 4 : 1); sum = 0; } else { sum += d; n = Math.trunc(sum / ROW); sum -= n * ROW; }
+      if (n) go(v + n);
+    };
+    const u = el.current!;
+    u.addEventListener('turn', turn);
+    return () => u.removeEventListener('turn', turn);
+  }, []);
   return (
     <div className={`wheel${wide ? ' wheel-wide' : ''}`}>
       <span id={id} className="wheel-label">{label}</span>

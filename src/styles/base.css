@@ -28,6 +28,10 @@ a { color: inherit; }
 .figures path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 700ms var(--ease); }
 .figures path[data-on] { opacity: 1; }
 .figures .behind[data-on] { opacity: .2; }
+/* Днём тихий текст почти такой же светлый, как главный: иначе на облаке он теряется. */
+main[data-day] { --soft: rgb(246 241 228 / .94); }
+/* Облака заходят и за текст: тень держит буквы читаемыми. */
+main[data-day]:not([data-open]) :is(.brand, .lang, .question, .s-pre, .word, .s-line, .note, .under .link, .about-link) { text-shadow: 0 0 12px rgb(6 10 28 / .6), 0 0 3px rgb(6 10 28 / .75); }
 main[data-day] .compass { text-shadow: 0 0 6px var(--steppe), 0 0 2px var(--steppe); }
 .rope { stroke: var(--horses); stroke-width: 1.5; }
 .gang { stroke: var(--robbers); stroke-width: 1.7; }
@@ -74,8 +78,8 @@ main[data-open] :is(.labels, .figures) { opacity: 0 !important; }
 .lang[aria-pressed=true] { color: var(--star); }
 .langs-pick .lang[aria-pressed=true] { font-weight: 600; }
 /* Звук включён: слово подчёркнуто, как выбранные дата и город. */
-.sound { text-decoration: underline 1.5px transparent; text-underline-offset: 6px; transition: color var(--fast) ease, text-decoration-color var(--fast) ease; }
-.sound[aria-pressed=true] { text-decoration-color: var(--robbers); }
+.sound { text-decoration: none 1.5px transparent; text-underline-offset: 6px; transition: color var(--fast) ease, text-decoration-color var(--fast) ease; }
+.sound[aria-pressed=true] { text-decoration: underline 1.5px var(--robbers); }
 
 .form { position: absolute; left: var(--pad); top: clamp(72px, 10.5vh, 108px); width: fit-content; max-width: min(1100px, calc(100vw - 2 * var(--pad))); }
 .sentence { font-weight: 300; line-height: 1; transform-origin: 0 0; transition: transform 900ms var(--ease); }
@@ -173,6 +177,9 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 /* ——— телефон ——— */
 @media (max-width: 760px), (max-aspect-ratio: 17/20) {
   .top { padding-top: calc(6px + env(safe-area-inset-top)); }
+  .readout-note { flex-wrap: wrap; gap: 0 10px; }
+  .readout-note:has(.link) { font-size: 16px; }
+  .readout-note .link { font-size: 16px; }
   .grab { height: 66svh; }
   .ui { display: flex; flex-direction: column; justify-content: flex-end; }
   .form { position: static; padding: 0 var(--pad); max-width: none; }
@@ -343,15 +350,6 @@ main[data-mode=poster] :is(.ui, .labels, .figures), main[data-mode=about] :is(.u
 .poster[data-stage=lift] .disc { visibility: hidden; }
 .poster-side { display: grid; gap: 14px; justify-items: start; transition: opacity 400ms var(--ease) 300ms; }
 .poster-side h2 { font-size: clamp(38px, 4vw, 56px); font-weight: 300; line-height: 1.05; }
-.poster-side fieldset { border: 0; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 26px; }
-.poster-side legend { font-size: 17px; color: var(--soft); padding: 0; }
-.edition { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; color: var(--soft); transition: color var(--fast) ease; }
-.edition:has(:checked) { color: var(--star); font-weight: 600; }
-.edition input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.edition:has(:focus-visible) { outline: 2px solid var(--robbers); outline-offset: 3px; }
-.swatch { width: 22px; height: 30px; display: grid; place-items: center; outline: 1px solid var(--line); outline-offset: 0; }
-.swatch::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.edition:has(:checked) .swatch { outline: 2px solid var(--star); outline-offset: 2px; }
 .hintline { font-size: 17px; line-height: 1.4; color: var(--soft); min-height: 1.4em; max-width: 38ch; }
 .own { gap: 2px; width: 100%; }
 .own input { font-size: 22px !important; }

@@ -7,8 +7,8 @@
 export const MASTER = 0.9;
 
 /** Ветер: низкий гул и мягкий шорох над ним. Чем шорох выше тоном, тем больше он похож на дождь. Он нужен телефонам, их динамик гула не играет. */
-export const WIND_HUM = 0.075;
-export const WIND_GRASS = 0.045;
+export const WIND_HUM = 0.06;
+export const WIND_GRASS = 0.034;
 /** На сколько ветер сам дышит вокруг своей громкости, 0..1. */
 export const WIND_BREATH = 0.6;
 /** Во сколько раз ветер громче, когда небо крутят быстро. */
@@ -33,6 +33,14 @@ export const STRING = 0.13;
 export const STRING_SOFT = 2200;
 /** Ноты трёх имён: кол гудит нижней струной, лошади верхней, разбойники на тон выше. Ре, соль, ля. */
 export const NOTES: Record<string, number> = { pole: 146.83, horses: 196, robbers: 220 };
+/** Наигрыш: мелодия, нижняя струна относительно неё, длина доли и сколько тишины между куплетами. */
+export const TUNE = 0.11;
+export const TUNE_DRONE = 0.42;
+export const TUNE_BEAT = 0.46;
+export const TUNE_WAIT = 1.4;
+export const TUNE_REST = 9;
+/** Сколько наигрыш ждёт после ноты имени. */
+export const TUNE_GIVE_WAY = 2.5;
 /** Ноты не чаще этого. */
 export const NOTE_GAP = 0.45;
 

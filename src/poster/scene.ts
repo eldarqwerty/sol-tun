@@ -64,7 +64,6 @@ export function buildScene(o: PosterInput): Scene {
   for (let a = 0; a < 360; a += 1) { const p = project(proj, fromAltAz(groundHeight(a) * 0.26, a)); rim.push(`${n1(p.x)},${n1(p.y)}`); }
   const edge = `M${rim.join('L')}Z`;
   prims.push({ k: 'path', d: edge, fill: e.disc });
-  if (e.id === 'snow') prims.push({ k: 'path', d: edge, stroke: e.ink, w: 1.1 });
 
   // Млечный Путь точками, как в гравюре: их плотность повторяет яркость.
   if (o.milky) {
@@ -143,7 +142,7 @@ export function buildScene(o: PosterInput): Scene {
   // Юрта стоит на краю степи, крышей внутрь круга. На листе она внизу, на юге: иначе висела бы вверх дном.
   const yz = YURT.size * 2.2, az = 188, y0 = groundHeight(az) * 0.26 - 0.2;
   const yurt = yurtOutline().map(([x, y]) => { const p = project(proj, fromAltAz(y0 + y * yz, az + x * yz)); return `${n1(p.x)},${n1(p.y)}`; });
-  prims.push({ k: 'path', d: `M${yurt.join('L')}Z`, fill: e.sheet, stroke: e.id === 'snow' ? e.ink : undefined, w: 1 });
+  prims.push({ k: 'path', d: `M${yurt.join('L')}Z`, fill: e.sheet });
   const lamp = project(proj, fromAltAz(y0 + 0.25 * yz, az));
   prims.push({ k: 'path', d: circle(lamp.x, lamp.y, 1.7), fill: e.accent });
 
@@ -177,7 +176,7 @@ export function buildScene(o: PosterInput): Scene {
     const own = fit(o.line.trim(), 34, 300, width, 25, measure);
     let yy = foot - (o.sign ? 58 : 0) - (own.rows.length - 1) * own.size * 1.2;
     if (yy < y + 46) yy = y + 46;
-    for (const r of own.rows) { prims.push({ k: 'text', x: L, y: yy, size: own.size, wt: 300, s: r, fill: e.id === 'snow' ? e.accent : e.ink }); yy += own.size * 1.2; }
+    for (const r of own.rows) { prims.push({ k: 'text', x: L, y: yy, size: own.size, wt: 300, s: r, fill: e.ink }); yy += own.size * 1.2; }
   }
   if (o.sign) {
     prims.push({ k: 'text', x: L, y: foot, size: 19, wt: 500, s: 'Сол түн', fill: e.ink });

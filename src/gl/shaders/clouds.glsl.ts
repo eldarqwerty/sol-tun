@@ -3,8 +3,8 @@ export const CLOUDS = `
 uniform float uCloud;   // 0 ночь и ясно, 1 день
 uniform vec2 uWind;     // сколько облака уже проплыли
 uniform vec3 uWarm;     // цвет освещённой стороны
-uniform vec4 uQuiet[2]; // прямоугольники с текстом: здесь облака расступаются
-uniform float uSoft;    // на каком расстоянии от текста они снова густые, пиксели
+uniform vec4 uQuiet[2]; // прямоугольники с текстом: здесь облака в тени
+uniform float uSoft;    // на каком расстоянии от текста они снова светлые, пиксели
 
 // Решётка повторяется через 256 клеток: у ветра нет ни шва, ни потери точности.
 float cell(vec2 i) { i = mod(i, 256.0); vec3 q = fract(vec3(i.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -24,15 +24,16 @@ float quiet(vec2 p, vec4 b) {
 vec3 clouds(vec3 col, vec3 h, float alt, vec2 p, vec3 sun, vec3 low) {
   vec2 q = h.xy / (max(h.z, 0.0) + 0.16) * 1.15 + uWind;
   float gap = max(quiet(p, uQuiet[0]), quiet(p, uQuiet[1]));
-  float edge = 0.50 + 0.42 * gap;
   float d = puff(q);
-  float a = smoothstep(edge, edge + 0.17, d);
+  float a = smoothstep(0.50, 0.67, d);
   if (a < 0.002) return col;
   // Сторона к Солнцу светлая, низ и дальний край в тени.
   float toSun = puff(q + normalize(sun.xy + 1e-4) * 0.22);
   float lit = clamp(0.62 + (d - toSun) * 2.6, 0.0, 1.0);
   vec3 shade = mix(col, uWarm, 0.42) * 0.93;
   vec3 c = mix(shade, uWarm, lit);
+  // За текстом облако уходит в тень, но форму не теряет.
+  c = mix(c, mix(col, uWarm, 0.16), 0.88 * gap);
   // Вдали облака тонут в дымке горизонта.
   float haze = 1.0 - smoothstep(1.0, 15.0, alt);
   c = mix(c, low, haze * 0.55);

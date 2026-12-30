@@ -7,7 +7,7 @@ import { altitude, apply, horizonMatrix } from '../astro/sky';
 import { bodyVec } from '../astro/bodies';
 import { toIso } from '../astro/time';
 import { clock, dateWords } from '../content';
-import { EDITIONS, type EditionId } from '../poster/editions';
+import { NIGHT } from '../poster/editions';
 import { drawScene, fontsFor, measure, milkyMap, toBlob } from '../poster/render';
 import { buildScene, type Scene } from '../poster/scene';
 import type { Vec3 } from '../astro/sky';
@@ -26,7 +26,6 @@ const cut = (s: string) => [...letters.segment(s.replace(/[\r\n]+/g, ' '))].slic
 export function Poster() {
   const t = useT();
   const { lang, shown, set } = useSky();
-  const [edition, setEdition] = useState<EditionId>('night');
   const [line, setLine] = useState('');
   const [figures, setFigures] = useState(false);
   const [sign, setSign] = useState(true);
@@ -44,7 +43,7 @@ export function Poster() {
   const { utc, place } = shown;
   const day = useMemo(() => altitude(apply(horizonMatrix(utc, place.lat, place.lon), bodyVec('sun', utc, place.lat, place.lon))) > -0.8, [utc, place]);
   const scene = (height: number): Scene => buildScene({
-    utc, lat: place.lat, lon: place.lon, stars: engine.stars, milky, edition: EDITIONS[edition], figures, sign, line, height, measure,
+    utc, lat: place.lat, lon: place.lon, stars: engine.stars, milky, edition: NIGHT, figures, sign, line, height, measure,
     date: dateWords(shown.local, lang), place: placeName(place, lang),
     time: clock(shown.local) + (shown.approx ? `, ${t.poster.approx}` : '') + (day ? `, ${t.poster.day}` : ''),
     coords: `${Math.abs(place.lat).toFixed(3)}° ${place.lat < 0 ? 'S' : 'N'}, ${Math.abs(place.lon).toFixed(3)}° ${place.lon < 0 ? 'W' : 'E'}`,
@@ -61,7 +60,7 @@ export function Poster() {
     const ro = new ResizeObserver(draw);
     ro.observe(canvas.current!);
     return () => ro.disconnect();
-  }, [edition, line, figures, sign, milky, fonts, lang, shown]);
+  }, [line, figures, sign, milky, fonts, lang, shown]);
 
   // Небо ложится: сначала взгляд уходит в зенит, потом круг летит на лист.
   useEffect(() => {
@@ -152,16 +151,6 @@ export function Poster() {
         <div className="poster-side">
           <button type="button" className="link" onClick={close}>{t.poster.close}</button>
           <h2 id="poster-title">{t.poster.title}</h2>
-          <fieldset>
-            <legend>{t.poster.edition}</legend>
-            {(['night', 'snow', 'cinnabar'] as const).map((id) => (
-              <label key={id} className="edition">
-                <input type="radio" name="edition" checked={edition === id} onChange={() => setEdition(id)} />
-                <span className="swatch" style={{ background: EDITIONS[id].sheet, color: EDITIONS[id].accent }} />{t.poster[id]}
-              </label>
-            ))}
-          </fieldset>
-          {edition === 'snow' && <p className="hintline">{t.poster.snowNote}</p>}
           <div className="own picker">
             <label htmlFor="own-line">{t.poster.line}</label>
             <input id="own-line" type="text" value={line} placeholder={t.poster.linePh} autoComplete="off" onChange={(e) => setLine(cut(e.target.value))} aria-describedby="own-left" />

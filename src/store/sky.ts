@@ -43,6 +43,8 @@ interface State {
   trail: number;
   touched: boolean;
   birthday: boolean;
+  /** Показана настоящая минута, а не выбранная. */
+  live: boolean;
   /** Сейчас на экране день: от этого зависят подпись и кнопка. */
   daylight: boolean;
   /** Полный рендер на WebGL2; без него нет следов. */
@@ -51,8 +53,8 @@ interface State {
   setLang: (l: Lang) => void;
   edit: (p: Partial<Moment>) => void;
   show: () => void;
-  /** Сразу к обычному экрану с сегодняшним вечером. */
-  showToday: () => void;
+  /** Небо этой минуты. quiet: только вернуть небо, вопрос на первом экране остаётся. */
+  showNow: (quiet?: boolean) => void;
   /** Лечь на траву или встать. */
   setView: (v: ViewName) => void;
   /** Повернуться лицом к азимуту. */
@@ -67,17 +69,14 @@ export const resolve = (m: Moment): Shown => {
 export const placeName = (p: Place, lang: Lang) => p.names?.[lang] ?? p.name;
 export const sameMoment = (a: Moment, b: Moment) =>
   toIso(a.local) === toIso(b.local) && a.place.lat === b.place.lat && a.place.lon === b.place.lon;
-const sameDay = (a: LocalTime, b: LocalTime) => a.y === b.y && a.m === b.m && a.d === b.d;
+export const sameDay = (a: LocalTime, b: LocalTime) => a.y === b.y && a.m === b.m && a.d === b.d;
 export const tenseOf = (utc: number): Tense => {
   const d = utc - Date.now();
   return Math.abs(d) < 45 * 60000 ? 'now' : d < 0 ? 'past' : 'future';
 };
 export const homeView = (p: Place): ViewName => (p.lat < 0 ? 'south' : 'north');
 
-const today = (): Moment => {
-  const l = utcToLocal(Date.now(), ZHEZKAZGAN.tz);
-  return { place: ZHEZKAZGAN, local: { ...l, h: 23, mi: 0 }, approx: false };
-};
+const present = (place: Place): Shown => resolve({ place, local: utcToLocal(Date.now(), place.tz), approx: false });
 
 const guessLang = (): Lang => {
   try {
@@ -88,7 +87,7 @@ const guessLang = (): Lang => {
   return n === 'kk' ? 'kk' : n === 'ru' || ['uk', 'be', 'ky', 'uz', 'tg'].includes(n) ? 'ru' : n === 'en' ? 'en' : 'ru';
 };
 
-const first = resolve(today());
+const first = present(ZHEZKAZGAN);
 
 export const useSky = create<State>((set, get) => ({
   lang: guessLang(),
@@ -105,6 +104,7 @@ export const useSky = create<State>((set, get) => ({
   trail: 0,
   touched: false,
   birthday: false,
+  live: true,
   daylight: false,
   full: true,
   set,
@@ -117,16 +117,23 @@ export const useSky = create<State>((set, get) => ({
     const shown = resolve(get().draft), { ask, birthday, shown: old } = get();
     // Ночь рождения остаётся ею, пока не сменили день: время и город можно уточнять.
     const born = ask === 'born' || (birthday && sameDay(old.local, shown.local));
-    set({ shown, draft: shown, started: true, ask: null, panel: null, reveal: 0, sunRemoved: false, birthday: born });
+    set({ shown, draft: shown, started: true, ask: null, panel: null, reveal: 0, sunRemoved: false, birthday: born, live: false });
     engine.setCover(false);
     aim(shown, get().view);
     writeHash(shown, get().view, null);
     engine.spinTo(shown.utc, shown.place.lat, shown.place.lon, revealNames);
   },
-  showToday: () => {
-    const { shown, view, az } = get();
-    set({ started: true, ask: null, draft: shown });
-    writeHash(shown, view, az);
+  showNow: (quiet) => {
+    if (quiet && get().ask) { engine.turnTo(Date.now(), 1100, () => engine.goLive()); return; }
+    const { shown: old, view, live, ask, sunRemoved } = get(), shown = present(old.place);
+    const gap = Math.abs(engine.utc - shown.utc), far = gap > 26 * 3600000;
+    set({ shown, draft: shown, started: true, ask: null, panel: null, sunRemoved: false, birthday: false, live: true, ...(far && { reveal: 0 }) });
+    if (sunRemoved) engine.setCover(false);
+    // С первого экрана уходим на то же самое небо: ни поворота, ни прыжка.
+    if (live && ask && engine.live) { writeHash(shown, view, get().az); return; }
+    if (get().az === null || far) aim(shown, view);
+    writeHash(shown, view, get().az);
+    engine.turnTo(shown.utc, 1100, () => { engine.goLive(); if (far) revealNames(); });
   },
   setView: (view) => {
     if (view === get().view) return;
@@ -187,8 +194,10 @@ function look() {
 }
 /** Вернуть взгляд после фактов, плаката или погони. */
 export function restoreView() {
-  if (useSky.getState().sunRemoved) sun = null;
+  const s = useSky.getState();
+  if (s.sunRemoved) sun = null;
   look();
+  if (s.live && Math.abs(engine.utc - Date.now()) < 5 * 60000) engine.goLive();
 }
 /** Куда смотреть в новую ночь: днём на Солнце, ночью на полюс. Прежний поворот забываем. */
 function aim(s: Shown, view: ViewName) {
@@ -262,12 +271,12 @@ export async function readHash(hash: string): Promise<{ moment: Moment; view: Vi
 const tzEqualsHome = (lat: number, lon: number) => Math.abs(lat - ZHEZKAZGAN.lat) < 0.01 && Math.abs(lon - ZHEZKAZGAN.lon) < 0.01;
 export const coordText = (lat: number, lon: number) => `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
 
-/** Старт: ссылка или сегодняшний вечер. */
+/** Старт: ссылка или небо этой минуты. */
 export async function boot() {
   const link = location.hash ? await readHash(location.hash) : null;
   if (link) {
     const shown = resolve(link.moment), az = link.az === null ? null : chosen(link.az, shown);
-    useSky.setState({ shown, draft: shown, view: link.view, az, started: true, reveal: 0, sunRemoved: false });
+    useSky.setState({ shown, draft: shown, view: link.view, az, started: true, reveal: 0, sunRemoved: false, live: false });
     engine.lat = shown.place.lat; engine.lon = shown.place.lon;
     if (az === null) aim(shown, link.view); else engine.look = { az, alt: 36 };
     if (!sun || link.view === 'zenith') engine.setView(link.view, true);
@@ -276,12 +285,20 @@ export async function boot() {
     const s = useSky.getState().shown;
     useSky.setState({ ask: 'ask' });
     engine.lat = s.place.lat; engine.lon = s.place.lon;
-    engine.setTime(s.utc);
+    aim(s, 'north');
+    engine.goLive();
   }
   window.setTimeout(revealNames, engine.reduced ? 200 : 1500);
 }
 
 engine.onFrame((f) => {
+  // Пока небо идёт по настоящим часам, минута в предложении идёт вместе с ним.
+  const s = useSky.getState();
+  if (engine.live && s.live && s.mode === 'sky' && !s.panel && f.utc - s.shown.utc >= 60000 && sameMoment(s.draft, s.shown)) {
+    const shown = present(s.shown.place);
+    useSky.setState({ shown, draft: shown });
+    if (s.started) writeHash(shown, s.view, s.az);
+  }
   const day = f.sunAlt > -0.8;
   if (day !== useSky.getState().daylight) useSky.setState({ daylight: day });
   if (!day && useSky.getState().sunRemoved && !engine.running) { useSky.setState({ sunRemoved: false }); engine.stop('cover'); engine.cover = 0; }

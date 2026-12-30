@@ -1,7 +1,7 @@
-/** Скачать все виды плаката и посмотреть на них: node scripts/poster-check.mjs имя "#хэш" [night|snow|cinnabar] [строка] [рисунки 1] [png,svg,story] */
+/** Скачать все виды плаката и посмотреть на них: node scripts/poster-check.mjs имя "#хэш" [строка] [рисунки 1] [png,svg,story] */
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/')('playwright');
-const [name, hash, ed = 'night', line = '', fig = '', kinds = 'png,svg,story'] = process.argv.slice(2);
+const [name, hash, line = '', fig = '', kinds = 'png,svg,story'] = process.argv.slice(2);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const c = await b.newContext({ locale: 'ru-RU', reducedMotion: 'reduce', acceptDownloads: true, viewport: { width: 1440, height: 900 } });
 const p = await c.newPage();
@@ -12,7 +12,6 @@ await p.waitForTimeout(1200);
 await p.evaluate(() => { window.__sky.renderer.draw = () => {}; });
 await p.getByRole('button', { name: 'Сделать плакат' }).click();
 await p.waitForSelector('.poster');
-if (ed !== 'night') await p.locator('.edition').nth(ed === 'snow' ? 1 : 2).click();
 if (line) await p.locator('#own-line').fill(line);
 if (fig) await p.getByLabel('Рисунки вместо линий').check();
 await p.waitForTimeout(500);

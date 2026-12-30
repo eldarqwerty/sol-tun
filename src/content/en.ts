@@ -17,14 +17,16 @@ export const en: Content = {
   sound: 'Sound',
   sentence: { pre: 'The sky on', line: (city) => ['at ', 'TIME', city ? ', over ' : ', over the point ', 'CITY'] },
   /** Первый экран и то, что проступает после него. */
-  ask: { question: 'What was the sky like the night you were born?', pick: 'Choose a date', today: 'See tonight’s sky', star: 'Find your star' },
+  ask: { question: 'What was the sky like the night you were born?', pick: 'Choose a date', today: 'See the sky right now', star: 'Find your star' },
   change: { date: 'Change the date', time: 'Change the time', city: 'Change the city' },
   unsure: 'I don’t remember exactly',
   unsureOn: 'Approximate time',
   show: 'Show that night',
   gap: 'The clocks went forward that night and this hour never happened. Showing one hour later.',
   hint: 'Drag the sky and time will move',
-  nowBtn: 'Back to the chosen minute',
+  backBtn: 'Back to the chosen minute',
+  backShort: 'Back',
+  nowBtn: 'Go to the present moment',
   nowShort: 'Now',
   actions: {
     more: 'More',
@@ -97,8 +99,7 @@ export const en: Content = {
     birthday: 'This is the day I was born',
   },
   poster: {
-    title: 'Poster', edition: 'Edition', night: 'Night', snow: 'Snow', cinnabar: 'Cinnabar',
-    snowNote: 'Dark stars on a light sheet: you can print it at home without wasting ink.',
+    title: 'Poster',
     line: 'Your own line', linePh: 'For example, names or a place', left: (n) => `${n} left`,
     figures: 'Drawings instead of lines', sign: 'Title and site address at the bottom',
     savePng: 'Download PNG for print', saveSvg: 'SVG for a print shop', saveStory: 'PNG for stories', close: 'Back to the sky',
